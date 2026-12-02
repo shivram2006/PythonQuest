@@ -154,6 +154,7 @@
     </div>
   </div>
 
+  <script>window.PQ_CSRF_TOKEN = "{{ csrf_token }}";</script>
   <script src="{% static 'js/gamification.js' %}"></script>
   <script>lucide.createIcons();</script>
   {% block extra_scripts %}{% endblock %}

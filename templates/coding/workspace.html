@@ -103,6 +103,14 @@ require(['vs/editor/editor.main'], function () {
   });
 });
 
+function getSafeCsrf() {
+  if (window.PQ && typeof window.PQ.csrfToken === 'function') {
+    const t = window.PQ.csrfToken();
+    if (t) return t;
+  }
+  return window.PQ_CSRF_TOKEN || '';
+}
+
 async function runCode() {
   if (!editor) return;
   const out = document.getElementById('console-output');
@@ -110,7 +118,7 @@ async function runCode() {
   try {
     const res = await fetch('{% url "coding:run_code" question.id %}', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.PQ.csrfToken() },
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getSafeCsrf() },
       body: JSON.stringify({
         source_code: editor.getValue(),
         custom_input: document.getElementById('custom-input').value
@@ -136,7 +144,7 @@ async function submitCode() {
   try {
     const res = await fetch('{% url "coding:submit_code" question.id %}', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.PQ.csrfToken() },
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getSafeCsrf() },
       body: JSON.stringify({ source_code: editor.getValue() })
     });
     if (!res.ok) {
@@ -164,8 +172,8 @@ async function submitCode() {
       </div>
     `).join('');
 
-    if (data.submission_status === 'accepted') window.PQ.fireConfetti('normal');
-    window.PQ.handleRewards(data);
+    if (data.submission_status === 'accepted' && window.PQ) window.PQ.fireConfetti('normal');
+    if (window.PQ) window.PQ.handleRewards(data);
   } catch (err) {
     out.textContent = `Error: ${err.message}`;
   }
