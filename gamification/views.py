@@ -336,7 +336,12 @@ def mock_exam_list_view(request):
 def start_mock_exam_view(request, exam_id):
     exam = get_object_or_404(MockExam, id=exam_id, is_published=True)
     selected_ids = []
-    total_marks = 0.0
+
+    # Collect previously seen question IDs from this student's earlier mock exams
+    seen_q_ids = set()
+    for prev_q_list in MockExamAttempt.objects.filter(user=request.user).values_list('question_ids', flat=True):
+        if isinstance(prev_q_list, list):
+            seen_q_ids.update(prev_q_list)
 
     for unit in Unit.objects.order_by('number'):
         unit_q_ids = list(
@@ -344,9 +349,12 @@ def start_mock_exam_view(request, exam_id):
             .exclude(question_type='coding')
             .values_list('id', flat=True)
         )
-        random.shuffle(unit_q_ids)
-        chosen = unit_q_ids[:exam.questions_per_unit]
-        selected_ids.extend(chosen)
+        unseen = [qid for qid in unit_q_ids if qid not in seen_q_ids]
+        seen = [qid for qid in unit_q_ids if qid in seen_q_ids]
+        random.shuffle(unseen)
+        random.shuffle(seen)
+        pool = unseen + seen
+        selected_ids.extend(pool[:exam.questions_per_unit])
 
     if not selected_ids:
         messages.warning(request, 'Not enough questions in the bank to start this mock exam.')

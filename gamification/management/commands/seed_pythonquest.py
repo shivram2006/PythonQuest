@@ -175,16 +175,25 @@ class Command(BaseCommand):
                 },
             )
 
-        # 5. Mock Exam
-        MockExam.objects.get_or_create(
-            title='Full 5-Unit Python Semester Mock Exam',
-            defaults={
-                'description': 'Timed practice examination sampling questions from Units 1 through 5.',
-                'duration_minutes': 25,
-                'questions_per_unit': 2,
-                'is_published': True,
-            },
-        )
+        # 5. Mock Exams (5 distinct exams across all 5 units)
+        MockExam.objects.filter(title='Full 5-Unit Python Semester Mock Exam', attempts__isnull=True).delete()
+        mock_exams = [
+            ('Mock Exam 1 — Quick 5-Unit Warmup', 'Fast 10-question practice test sampling 2 questions from each of the 5 units.', 20, 2),
+            ('Mock Exam 2 — Core Concepts & Foundations', '15-question assessment covering core Python, Data Structures, NumPy, Pandas & Visualization.', 30, 3),
+            ('Mock Exam 3 — Intermediate Application Test', '20-question timed test focusing on comparisons, conceptual clarity, and problem solving.', 40, 4),
+            ('Mock Exam 4 — Comprehensive 5-Unit Challenge', '25-question deep-dive across all five units to test exam readiness.', 45, 5),
+            ('Mock Exam 5 — Full Semester Grand Simulation', '30-question full-syllabus simulation (6 questions per unit) with unit-wise analytics.', 60, 6),
+        ]
+        for m_title, m_desc, m_dur, m_qpu in mock_exams:
+            MockExam.objects.update_or_create(
+                title=m_title,
+                defaults={
+                    'description': m_desc,
+                    'duration_minutes': m_dur,
+                    'questions_per_unit': m_qpu,
+                    'is_published': True,
+                },
+            )
 
         # 6. Dummy Test Questions (only if Question bank is empty)
         if not Question.objects.exists():
