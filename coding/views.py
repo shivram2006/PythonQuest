@@ -55,6 +55,11 @@ def run_code_api(request, question_id):
     if not source_code.strip():
         return JsonResponse({'error': 'Code cannot be empty.'}, status=400)
 
+    if not custom_input.strip():
+        sample_tc = question.test_cases.filter(is_hidden=False).first()
+        if sample_tc and sample_tc.input_data:
+            custom_input = sample_tc.input_data
+
     res = execute_python_code(source_code, stdin_data=custom_input, time_limit=question.time_limit_seconds)
     return JsonResponse({
         'status': 'ok',

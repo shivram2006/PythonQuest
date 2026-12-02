@@ -78,8 +78,22 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'pythonquest.wsgi.application'
 
-# Database: PostgreSQL when POSTGRES_PASSWORD / POSTGRES_HOST configured, else SQLite
-if os.environ.get('POSTGRES_PASSWORD') or os.environ.get('USE_POSTGRES', '').lower() == 'true':
+# Database: PostgreSQL via DATABASE_URL or POSTGRES_* env vars, else SQLite
+_database_url = os.environ.get('DATABASE_URL', '').strip()
+if _database_url.startswith(('postgres://', 'postgresql://')):
+    from urllib.parse import urlparse
+    _parsed = urlparse(_database_url)
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': _parsed.path.lstrip('/'),
+            'USER': _parsed.username or '',
+            'PASSWORD': _parsed.password or '',
+            'HOST': _parsed.hostname or 'localhost',
+            'PORT': str(_parsed.port or 5432),
+        }
+    }
+elif os.environ.get('POSTGRES_PASSWORD') or os.environ.get('USE_POSTGRES', '').lower() == 'true':
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
