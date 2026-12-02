@@ -99,6 +99,7 @@ let recognition = null;
 let mediaRecorder = null;
 let audioChunks = [];
 let isRecording = false;
+let hasSubmitted = false;
 let speakingSeconds = 0;
 let timerInterval = null;
 
@@ -116,7 +117,14 @@ function setAvatarState(state, label) {
   else mouth.setAttribute('d', 'M 46 70 Q 60 76 74 70');
 }
 
+function autoStartListeningAfterQuestion() {
+  if (!isRecording && !hasSubmitted) {
+    startRecording();
+  }
+}
+
 async function speakQuestion() {
+  if (isRecording) stopRecording();
   setAvatarState('speaking', 'Speaking Question');
   try {
     const res = await fetch('{% url "viva:tts" %}', {
@@ -128,7 +136,7 @@ async function speakQuestion() {
     if (contentType.includes('audio/wav')) {
       const blob = await res.blob();
       const audio = new Audio(URL.createObjectURL(blob));
-      audio.onended = () => setAvatarState('idle', 'Ready');
+      audio.onended = () => autoStartListeningAfterQuestion();
       audio.play();
       return;
     }
@@ -138,10 +146,11 @@ async function speakQuestion() {
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(questionText);
     utter.rate = 0.96;
-    utter.onend = () => setAvatarState('idle', 'Ready');
+    utter.onend = () => autoStartListeningAfterQuestion();
+    utter.onerror = () => autoStartListeningAfterQuestion();
     window.speechSynthesis.speak(utter);
   } else {
-    setTimeout(() => setAvatarState('idle', 'Ready'), 1800);
+    setTimeout(() => autoStartListeningAfterQuestion(), 1800);
   }
 }
 
@@ -239,6 +248,7 @@ async function submitVivaResponse() {
     }
 
     const ev = data.evaluation;
+    hasSubmitted = true;
     setAvatarState(ev.is_correct ? 'smiling' : 'reacting', ev.is_correct ? 'Impressed!' : 'Feedback Ready');
 
     document.getElementById('viva-feedback-card').classList.remove('hidden');
