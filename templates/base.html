@@ -1,0 +1,161 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}PythonQuest — Gamified Python Learning{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <link rel="stylesheet" href="{% static 'css/pythonquest.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900">
+  <div class="flex min-h-screen">
+    <!-- Sidebar (Desktop) -->
+    <aside id="pq-sidebar" class="fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 flex flex-col">
+      <div class="px-5 py-5 border-b border-slate-100 flex items-center justify-between">
+        <a href="{% url 'gamification:dashboard' %}" class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-extrabold text-lg shadow-sm">🐍</div>
+          <div>
+            <span class="font-extrabold text-lg tracking-tight text-slate-900">Python<span class="text-indigo-600">Quest</span></span>
+            <p class="text-[11px] font-medium text-slate-400 leading-none">5-Unit Semester Hub</p>
+          </div>
+        </a>
+        <button onclick="document.getElementById('pq-sidebar').classList.add('-translate-x-full')" class="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto text-sm font-semibold">
+        <a href="{% url 'gamification:dashboard' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl {% if request.resolver_match.url_name == 'dashboard' %}bg-indigo-50 text-indigo-700{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard
+        </a>
+        <a href="{% url 'curriculum:unit_list' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl {% if 'curriculum' in request.resolver_match.namespaces %}bg-indigo-50 text-indigo-700{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+          <i data-lucide="book-open" class="w-4 h-4"></i> 5-Unit Notes
+        </a>
+        <a href="{% url 'practice:hub' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl {% if 'practice' in request.resolver_match.namespaces %}bg-indigo-50 text-indigo-700{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+          <i data-lucide="brain-circuit" class="w-4 h-4"></i> Theory Practice
+        </a>
+        <a href="{% url 'viva:setup' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl {% if 'viva' in request.resolver_match.namespaces %}bg-indigo-50 text-indigo-700{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+          <i data-lucide="mic" class="w-4 h-4"></i> AI Viva Interview
+        </a>
+        <a href="{% url 'coding:list' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl {% if 'coding' in request.resolver_match.namespaces %}bg-indigo-50 text-indigo-700{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+          <i data-lucide="code-2" class="w-4 h-4"></i> Coding Practice
+        </a>
+        <a href="{% url 'gamification:mock_exams' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl {% if 'mock_exam' in request.resolver_match.url_name %}bg-indigo-50 text-indigo-700{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+          <i data-lucide="file-check-2" class="w-4 h-4"></i> Mock Exams
+        </a>
+        <a href="{% url 'gamification:leaderboard' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl {% if request.resolver_match.url_name == 'leaderboard' %}bg-indigo-50 text-indigo-700{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+          <i data-lucide="trophy" class="w-4 h-4"></i> Leaderboard
+        </a>
+        <a href="{% url 'gamification:analytics' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl {% if request.resolver_match.url_name == 'analytics' %}bg-indigo-50 text-indigo-700{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i> My Analytics
+        </a>
+        <a href="{% url 'curriculum:bookmarks' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100">
+          <i data-lucide="bookmark" class="w-4 h-4"></i> Bookmarks
+        </a>
+
+        {% if request.user.is_staff %}
+        <div class="pt-4 mt-4 border-t border-slate-100">
+          <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Instructor CMS</p>
+          <a href="{% url 'admin_panel:dashboard' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl {% if 'admin_panel' in request.resolver_match.namespaces %}bg-amber-50 text-amber-800{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+            <i data-lucide="shield-check" class="w-4 h-4"></i> Admin Dashboard
+          </a>
+        </div>
+        {% endif %}
+      </nav>
+
+      <div class="p-4 border-t border-slate-100">
+        <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-3 text-xs text-emerald-800">
+          <p class="font-bold">100% Free Forever</p>
+          <p class="text-emerald-700/80 mt-0.5">All 5 units, AI Viva &amp; coding labs unlocked.</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 lg:pl-64 flex flex-col min-w-0">
+      <!-- Top Gamification HUD -->
+      <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <button onclick="document.getElementById('pq-sidebar').classList.remove('-translate-x-full')" class="lg:hidden p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">{% block page_title %}PythonQuest{% endblock %}</h1>
+        </div>
+
+        {% if hud_level %}
+        <div class="flex items-center gap-2 sm:gap-4">
+          <!-- Streak Pill -->
+          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm font-bold" title="Daily Learning Streak">
+            <span class="pq-flame">🔥</span>
+            <span>{{ hud_streak }}d</span>
+          </div>
+
+          <!-- XP Pill -->
+          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs sm:text-sm font-bold" title="Total Experience Points">
+            <span>⚡</span>
+            <span id="hud-xp-value">{{ hud_level.current_xp }}</span>
+            <span class="hidden sm:inline">XP</span>
+          </div>
+
+          <!-- Level Badge -->
+          <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 text-slate-800 text-xs font-bold">
+            <span>{{ hud_level.badge_icon }}</span>
+            <span>Lv.{{ hud_level.level_number }} {{ hud_level.level_name }}</span>
+          </div>
+
+          <!-- Profile & Logout -->
+          <a href="{% url 'accounts:profile' %}" class="flex items-center gap-2 pl-2 pr-3 py-1 rounded-full border border-slate-200 hover:bg-slate-50 transition">
+            <span class="text-lg">{{ hud_profile.avatar_emoji|default:"🐍" }}</span>
+            <span class="hidden sm:inline text-xs font-bold text-slate-700 max-w-[110px] truncate">{{ request.user.full_name }}</span>
+          </a>
+          <a href="{% url 'accounts:logout' %}" title="Logout" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </a>
+        </div>
+        {% endif %}
+      </header>
+
+      <!-- Flash Messages -->
+      {% if messages %}
+      <div class="px-4 sm:px-6 pt-4 space-y-2">
+        {% for message in messages %}
+        <div class="pq-animate-in px-4 py-3 rounded-xl border text-sm font-medium flex items-center justify-between {% if message.tags == 'success' %}bg-emerald-50 border-emerald-200 text-emerald-800{% elif message.tags == 'error' %}bg-rose-50 border-rose-200 text-rose-800{% elif message.tags == 'warning' %}bg-amber-50 border-amber-200 text-amber-800{% else %}bg-indigo-50 border-indigo-200 text-indigo-800{% endif %}">
+          <span>{{ message }}</span>
+          <button onclick="this.parentElement.remove()" class="opacity-60 hover:opacity-100 ml-4">&times;</button>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <!-- Page Body -->
+      <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="pq-toast-container" class="fixed bottom-5 right-5 z-50 space-y-2.5"></div>
+
+  <!-- Level-Up Celebration Modal -->
+  <div id="pq-levelup-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="pq-animate-in bg-white rounded-3xl p-8 max-w-md w-full text-center shadow-2xl border border-indigo-100">
+      <div id="levelup-icon" class="text-6xl mb-4">🚀</div>
+      <span class="inline-block px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 text-xs font-extrabold uppercase tracking-wider">Level Up!</span>
+      <h2 id="levelup-title" class="text-2xl font-extrabold text-slate-900 mt-3">Level 2: Code Explorer</h2>
+      <p class="text-slate-600 text-sm mt-2">Your consistent Python practice is paying off! Keep unlocking new milestones.</p>
+      <button onclick="document.getElementById('pq-levelup-modal').classList.add('hidden')" class="mt-6 w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition">
+        Continue Learning
+      </button>
+    </div>
+  </div>
+
+  <script src="{% static 'js/gamification.js' %}"></script>
+  <script>lucide.createIcons();</script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,270 @@
+{% extends 'base.html' %}
+{% block title %}AI Viva Room — PythonQuest{% endblock %}
+{% block page_title %}AI Interview Room • Question {{ question_number }} of {{ total_questions }}{% endblock %}
+{% block content %}
+<div class="max-w-5xl mx-auto grid lg:grid-cols-12 gap-6">
+  <!-- Left: AI Interviewer Avatar & Controls -->
+  <div class="lg:col-span-5 pq-card p-6 text-center flex flex-col justify-between pq-animate-in">
+    <div>
+      <span class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-extrabold">AI Python Examiner</span>
+      <div id="avatar-stage" data-state="idle" class="avatar-stage mt-6">
+        <!-- Frame pipeline image element (used when custom avatar frames are supplied) -->
+        <img id="avatar-frame-img" class="hidden w-40 h-40 rounded-full object-cover" alt="AI Interviewer">
+        <!-- Interactive SVG Avatar -->
+        <svg id="avatar-svg" viewBox="0 0 120 120" class="w-36 h-36">
+          <circle cx="60" cy="60" r="52" fill="#4f46e5" opacity="0.12"/>
+          <circle cx="60" cy="58" r="36" fill="#4f46e5"/>
+          <circle cx="47" cy="52" r="5" fill="#ffffff"/>
+          <circle cx="73" cy="52" r="5" fill="#ffffff"/>
+          <circle cx="47" cy="52" r="2.2" fill="#0f172a"/>
+          <circle cx="73" cy="52" r="2.2" fill="#0f172a"/>
+          <path id="avatar-mouth" d="M 46 70 Q 60 78 74 70" stroke="#ffffff" stroke-width="4" fill="none" stroke-linecap="round"/>
+        </svg>
+      </div>
+
+      <p id="avatar-status-label" class="mt-4 text-xs font-extrabold uppercase tracking-wider text-indigo-600">State: Ready</p>
+      <p class="text-xs text-slate-500 mt-1">Unit {{ question.unit.number }} • {{ question.topic_name }} • {{ question.difficulty|title }}</p>
+    </div>
+
+    <div class="mt-6 space-y-2.5">
+      <button id="play-question-btn" onclick="speakQuestion()" class="w-full py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition">
+        🔊 Play Question Voice
+      </button>
+      <a href="{% url 'viva:finish' session.id %}" class="block w-full py-2.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold transition">
+        End Interview &amp; View Report
+      </a>
+    </div>
+  </div>
+
+  <!-- Right: Question, Microphone & Transcript -->
+  <div class="lg:col-span-7 space-y-5">
+    <div class="pq-card p-6 pq-animate-in pq-stagger-1">
+      <div class="flex items-center justify-between text-xs font-bold text-slate-400 mb-2">
+        <span>QUESTION {{ question_number }} / {{ total_questions }}</span>
+        <span>{{ question.maximum_marks }} Marks</span>
+      </div>
+      <h2 id="viva-question-text" class="text-xl font-extrabold text-slate-900 leading-snug">{{ question.question_text }}</h2>
+
+      <!-- Mic & Recording Controls -->
+      <div class="mt-6 p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <button id="mic-btn" onclick="toggleMicrophone()" class="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md transition flex items-center gap-2">
+            <span id="mic-icon">🎙️</span>
+            <span id="mic-label">Start Speaking</span>
+          </button>
+          <div id="recording-indicator" class="hidden flex items-center gap-2 text-xs font-bold text-amber-700">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
+            <span>Listening... <span id="rec-timer">0s</span></span>
+          </div>
+        </div>
+        <span class="text-[11px] text-slate-500">Speak clearly or type/edit transcript below</span>
+      </div>
+
+      <!-- Transcript Box -->
+      <div class="mt-4">
+        <label class="block text-xs font-bold text-slate-700 mb-1.5">Your Answer Transcript</label>
+        <textarea id="transcript-box" rows="5" placeholder="Your spoken words will appear here automatically..."
+          class="w-full p-4 rounded-2xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none text-sm"></textarea>
+      </div>
+
+      <div class="mt-4 flex items-center gap-3">
+        <button id="submit-viva-btn" onclick="submitVivaResponse()" class="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+          Submit &amp; Evaluate Answer
+        </button>
+        <a id="next-q-btn" href="#" class="hidden px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+          Next Question →
+        </a>
+      </div>
+    </div>
+
+    <!-- Instant Viva Feedback -->
+    <div id="viva-feedback-card" class="hidden pq-card p-6 border-2 border-indigo-200 pq-animate-in">
+      <div class="flex items-center justify-between mb-3">
+        <span id="vf-quality" class="px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 text-xs font-extrabold"></span>
+        <span id="vf-score" class="text-lg font-extrabold text-indigo-600"></span>
+      </div>
+      <p id="vf-summary" class="text-sm font-semibold text-slate-800"></p>
+      <p id="vf-suggestions" class="text-xs text-slate-600 mt-2"></p>
+      <div id="vf-followup-box" class="hidden mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+        <strong>Follow-up Thought:</strong> <span id="vf-followup"></span>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+const questionText = document.getElementById('viva-question-text').textContent.trim();
+let recognition = null;
+let mediaRecorder = null;
+let audioChunks = [];
+let isRecording = false;
+let speakingSeconds = 0;
+let timerInterval = null;
+
+// Optional frame pipeline: populate window.AVATAR_FRAMES[state] = ['url1', 'url2'] if frames are added later
+window.AVATAR_FRAMES = window.AVATAR_FRAMES || {};
+
+function setAvatarState(state, label) {
+  const stage = document.getElementById('avatar-stage');
+  stage.setAttribute('data-state', state);
+  document.getElementById('avatar-status-label').textContent = `State: ${label}`;
+  const mouth = document.getElementById('avatar-mouth');
+  if (state === 'speaking') mouth.setAttribute('d', 'M 46 68 Q 60 84 74 68');
+  else if (state === 'smiling') mouth.setAttribute('d', 'M 44 68 Q 60 82 76 68');
+  else if (state === 'reacting') mouth.setAttribute('d', 'M 48 74 Q 60 66 72 74');
+  else mouth.setAttribute('d', 'M 46 70 Q 60 76 74 70');
+}
+
+async function speakQuestion() {
+  setAvatarState('speaking', 'Speaking Question');
+  try {
+    const res = await fetch('{% url "viva:tts" %}', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.PQ.csrfToken() },
+      body: JSON.stringify({ text: questionText })
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.includes('audio/wav')) {
+      const blob = await res.blob();
+      const audio = new Audio(URL.createObjectURL(blob));
+      audio.onended = () => setAvatarState('idle', 'Ready');
+      audio.play();
+      return;
+    }
+  } catch (e) {}
+
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(questionText);
+    utter.rate = 0.96;
+    utter.onend = () => setAvatarState('idle', 'Ready');
+    window.speechSynthesis.speak(utter);
+  } else {
+    setTimeout(() => setAvatarState('idle', 'Ready'), 1800);
+  }
+}
+
+async function toggleMicrophone() {
+  if (isRecording) {
+    stopRecording();
+  } else {
+    await startRecording();
+  }
+}
+
+async function startRecording() {
+  isRecording = true;
+  speakingSeconds = 0;
+  audioChunks = [];
+  setAvatarState('listening', 'Listening to You');
+  document.getElementById('mic-btn').classList.replace('bg-indigo-600', 'bg-rose-600');
+  document.getElementById('mic-label').textContent = 'Stop Recording';
+  document.getElementById('recording-indicator').classList.remove('hidden');
+
+  timerInterval = setInterval(() => {
+    speakingSeconds += 1;
+    document.getElementById('rec-timer').textContent = `${speakingSeconds}s`;
+  }, 1000);
+
+  // Browser Web Speech API for live transcription
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SpeechRec) {
+    recognition = new SpeechRec();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = 'en-US';
+    const box = document.getElementById('transcript-box');
+    const baseText = box.value ? box.value + ' ' : '';
+    recognition.onresult = (event) => {
+      let finalStr = '';
+      for (let i = 0; i < event.results.length; i++) {
+        finalStr += event.results[i][0].transcript;
+      }
+      box.value = (baseText + finalStr).trim();
+    };
+    try { recognition.start(); } catch (e) {}
+  }
+
+  // Optional MediaRecorder capture for server-side Whisper if configured
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaRecorder = new MediaRecorder(stream);
+      mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
+      mediaRecorder.start();
+    } catch (e) {}
+  }
+}
+
+function stopRecording() {
+  isRecording = false;
+  clearInterval(timerInterval);
+  setAvatarState('idle', 'Ready to Submit');
+  document.getElementById('mic-btn').classList.replace('bg-rose-600', 'bg-indigo-600');
+  document.getElementById('mic-label').textContent = 'Start Speaking';
+  document.getElementById('recording-indicator').classList.add('hidden');
+  if (recognition) { try { recognition.stop(); } catch (e) {} }
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    try { mediaRecorder.stop(); } catch (e) {}
+  }
+}
+
+async function submitVivaResponse() {
+  if (isRecording) stopRecording();
+  const transcript = document.getElementById('transcript-box').value.trim();
+  const btn = document.getElementById('submit-viva-btn');
+  btn.disabled = true;
+  setAvatarState('thinking', 'Evaluating Answer...');
+
+  const formData = new FormData();
+  formData.append('transcript', transcript);
+  formData.append('speaking_seconds', speakingSeconds);
+  if (audioChunks.length > 0) {
+    formData.append('audio', new Blob(audioChunks, { type: 'audio/webm' }), 'response.webm');
+  }
+
+  try {
+    const res = await fetch('{% url "viva:respond" session.id %}', {
+      method: 'POST',
+      headers: { 'X-CSRFToken': window.PQ.csrfToken() },
+      body: formData
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.error || 'Could not evaluate response.');
+      setAvatarState('idle', 'Ready');
+      btn.disabled = false;
+      return;
+    }
+
+    const ev = data.evaluation;
+    setAvatarState(ev.is_correct ? 'smiling' : 'reacting', ev.is_correct ? 'Impressed!' : 'Feedback Ready');
+
+    document.getElementById('viva-feedback-card').classList.remove('hidden');
+    document.getElementById('vf-quality').textContent = `Quality: ${data.answer_quality}`;
+    document.getElementById('vf-score').textContent = `${ev.marks_obtained} / ${ev.max_marks} (${ev.percentage}%)`;
+    document.getElementById('vf-summary').textContent = ev.feedback_summary;
+    document.getElementById('vf-suggestions').textContent = ev.suggestions;
+
+    if (data.follow_up_question) {
+      document.getElementById('vf-followup-box').classList.remove('hidden');
+      document.getElementById('vf-followup').textContent = data.follow_up_question;
+    }
+
+    const nextBtn = document.getElementById('next-q-btn');
+    nextBtn.href = data.next_url;
+    nextBtn.textContent = data.has_next ? 'Next Question →' : 'Finish & View Final Report →';
+    nextBtn.classList.remove('hidden');
+    btn.classList.add('hidden');
+  } catch (err) {
+    setAvatarState('idle', 'Ready');
+    btn.disabled = false;
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  setTimeout(speakQuestion, 500);
+});
+</script>
+{% endblock %}

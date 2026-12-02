@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+{% block title %}{{ question.title }} — Coding Lab — PythonQuest{% endblock %}
+{% block page_title %}Coding Lab • Unit {{ question.unit.number }}{% endblock %}
+{% block extra_head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.47.0/min/vs/loader.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="grid lg:grid-cols-12 gap-5">
+  <!-- Left: Problem Statement & Public Test Cases -->
+  <div class="lg:col-span-5 space-y-4">
+    <div class="pq-card p-6">
+      <a href="{% url 'coding:list' %}" class="text-xs font-bold text-indigo-600 hover:underline">← All Coding Challenges</a>
+      <div class="flex items-center gap-2 mt-3">
+        <span class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-extrabold">Unit {{ question.unit.number }}</span>
+        <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">{{ question.difficulty|title }}</span>
+        <span class="text-[11px] font-bold text-slate-400">{{ question.max_marks }} Marks</span>
+      </div>
+      <h2 class="text-xl font-extrabold text-slate-900 mt-2">{{ question.title }}</h2>
+      <div class="mt-3 text-sm text-slate-700 whitespace-pre-line leading-relaxed">{{ question.problem_statement }}</div>
+
+      {% if public_cases %}
+      <div class="mt-5 space-y-2.5">
+        <h3 class="text-xs font-extrabold uppercase text-slate-500">Sample Test Cases</h3>
+        {% for tc in public_cases %}
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono">
+          {% if tc.input_data %}<p><span class="text-slate-400">Input:</span> {{ tc.input_data }}</p>{% endif %}
+          <p><span class="text-slate-400">Expected:</span> {{ tc.expected_output }}</p>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    {% if submissions %}
+    <div class="pq-card p-5">
+      <h3 class="text-xs font-extrabold uppercase text-slate-500 mb-3">Recent Submissions</h3>
+      <div class="space-y-2 text-xs">
+        {% for sub in submissions %}
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50">
+          <span class="font-bold {% if sub.status == 'accepted' %}text-emerald-700{% else %}text-amber-700{% endif %}">{{ sub.get_status_display }}</span>
+          <span class="text-slate-500">{{ sub.passed_cases }}/{{ sub.total_cases }} • {{ sub.execution_time_ms }}ms</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Right: Monaco Editor & Execution Output -->
+  <div class="lg:col-span-7 space-y-4">
+    <div class="pq-card overflow-hidden">
+      <div class="px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between text-xs font-bold">
+        <span>Python 3 (Isolated Sandbox / Judge0)</span>
+        <div class="flex items-center gap-2">
+          <button onclick="runCode()" id="run-btn" class="px-3.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 transition">▶ Run Code</button>
+          <button onclick="submitCode()" id="submit-btn" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 transition">✓ Submit Solution</button>
+        </div>
+      </div>
+      <div id="monaco-container" style="height: 380px; width: 100%;"></div>
+    </div>
+
+    <!-- Custom Input & Output Console -->
+    <div class="grid sm:grid-cols-2 gap-4">
+      <div class="pq-card p-4">
+        <label class="block text-xs font-extrabold text-slate-500 uppercase mb-2">Custom Input (stdin)</label>
+        <textarea id="custom-input" rows="4" placeholder="Optional stdin..." class="w-full p-2.5 rounded-xl border border-slate-200 font-mono text-xs"></textarea>
+      </div>
+      <div class="pq-card p-4">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-extrabold text-slate-500 uppercase">Console Output</span>
+          <span id="exec-meta" class="text-[11px] font-bold text-slate-400"></span>
+        </div>
+        <pre id="console-output" class="p-2.5 rounded-xl bg-slate-950 text-emerald-300 font-mono text-xs h-24 overflow-auto">Ready to run...</pre>
+      </div>
+    </div>
+
+    <!-- Test Case Results -->
+    <div id="test-results-box" class="hidden pq-card p-5 space-y-3 pq-animate-in">
+      <div class="flex items-center justify-between">
+        <h3 id="tr-summary" class="text-sm font-extrabold text-slate-900"></h3>
+        <span id="tr-marks" class="text-sm font-extrabold text-indigo-600"></span>
+      </div>
+      <div id="tr-list" class="grid sm:grid-cols-2 gap-2.5 text-xs"></div>
+    </div>
+  </div>
+</div>
+<textarea id="initial-code-store" class="hidden">{{ initial_code }}</textarea>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+let editor = null;
+require.config({ paths: { vs: 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.47.0/min/vs' } });
+require(['vs/editor/editor.main'], function () {
+  editor = monaco.editor.create(document.getElementById('monaco-container'), {
+    value: document.getElementById('initial-code-store').value,
+    language: 'python',
+    theme: 'vs-dark',
+    fontSize: 14,
+    minimap: { enabled: false },
+    automaticLayout: true,
+    padding: { top: 12 }
+  });
+});
+
+async function runCode() {
+  if (!editor) return;
+  const out = document.getElementById('console-output');
+  out.textContent = 'Running...';
+  const res = await fetch('{% url "coding:run_code" question.id %}', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.PQ.csrfToken() },
+    body: JSON.stringify({
+      source_code: editor.getValue(),
+      custom_input: document.getElementById('custom-input').value
+    })
+  });
+  const data = await res.json();
+  document.getElementById('exec-meta').textContent = `${data.execution_time_ms || 0} ms`;
+  out.textContent = data.stderr ? `STDERR:\n${data.stderr}` : (data.stdout || '(no output)');
+}
+
+async function submitCode() {
+  if (!editor) return;
+  const out = document.getElementById('console-output');
+  out.textContent = 'Evaluating all test cases...';
+  const res = await fetch('{% url "coding:submit_code" question.id %}', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.PQ.csrfToken() },
+    body: JSON.stringify({ source_code: editor.getValue() })
+  });
+  const data = await res.json();
+  document.getElementById('exec-meta').textContent = `${data.execution_time_ms || 0} ms`;
+  out.textContent = data.stderr ? `STDERR:\n${data.stderr}` : (data.stdout || 'Evaluation complete.');
+
+  const box = document.getElementById('test-results-box');
+  box.classList.remove('hidden');
+  document.getElementById('tr-summary').textContent = `${data.submission_status.toUpperCase()} — ${data.passed_cases} / ${data.total_cases} Test Cases Passed`;
+  document.getElementById('tr-marks').textContent = `${data.marks_obtained} / ${data.max_marks} Marks`;
+
+  const list = document.getElementById('tr-list');
+  list.innerHTML = (data.case_results || []).map(c => `
+    <div class="p-3 rounded-xl border ${c.passed ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}">
+      <div class="font-bold flex justify-between">
+        <span>Case #${c.case_number} ${c.is_hidden ? '(Hidden)' : ''}</span>
+        <span>${c.passed ? '✓ Pass' : '✗ Fail'}</span>
+      </div>
+      ${!c.is_hidden && !c.passed ? `<p class="mt-1 font-mono text-[11px]">Expected: ${c.expected_output} | Got: ${c.actual_output || c.error}</p>` : ''}
+    </div>
+  `).join('');
+
+  if (data.submission_status === 'accepted') window.PQ.fireConfetti('normal');
+  window.PQ.handleRewards(data);
+}
+</script>
+{% endblock %}

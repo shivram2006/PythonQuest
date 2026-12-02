@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% block title %}AI Viva Report — PythonQuest{% endblock %}
+{% block page_title %}AI Viva Performance Report{% endblock %}
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-6">
+  <!-- Summary Header -->
+  <div class="pq-card p-6 sm:p-8 pq-animate-in">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-extrabold">Interview Completed</span>
+        <h2 class="text-2xl font-extrabold text-slate-900 mt-2">
+          {% if session.unit %}Unit {{ session.unit.number }}: {{ session.unit.title }}{% else %}Full 5-Unit Python Viva{% endif %}
+        </h2>
+        <p class="text-xs text-slate-500 mt-1">Speaking Duration: {{ session.total_speaking_seconds }}s • {{ responses.count }} Questions Answered</p>
+      </div>
+      <div class="text-right">
+        <p class="text-xs font-bold text-slate-400 uppercase">Overall Score</p>
+        <p class="text-3xl font-extrabold text-indigo-600">{{ session.marks_obtained }} / {{ session.total_marks }}</p>
+        <p class="text-sm font-bold text-emerald-600">{{ session.overall_percentage }}%</p>
+      </div>
+    </div>
+
+    <div class="grid sm:grid-cols-2 gap-4 mt-6">
+      <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-100">
+        <h3 class="text-xs font-extrabold text-emerald-800 uppercase mb-2">Key Strengths</h3>
+        <div class="flex flex-wrap gap-1.5">
+          {% for s in strengths %}
+          <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">{{ s }}</span>
+          {% empty %}
+          <span class="text-xs text-emerald-700">Complete more questions to build your strength profile.</span>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="p-4 rounded-2xl bg-amber-50 border border-amber-100">
+        <h3 class="text-xs font-extrabold text-amber-800 uppercase mb-2">Areas of Improvement</h3>
+        <div class="flex flex-wrap gap-1.5">
+          {% for imp in improvements %}
+          <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">{{ imp }}</span>
+          {% empty %}
+          <span class="text-xs text-amber-700">Great coverage! No major concept gaps detected.</span>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Question-by-Question Review -->
+  <div class="space-y-4">
+    {% for r in responses %}
+    <div class="pq-card p-6 pq-animate-in">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <span class="text-xs font-extrabold text-indigo-600">Q{{ forloop.counter }} • Unit {{ r.question.unit.number }} • {{ r.evaluation.answer_quality }}</span>
+        <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-800 text-xs font-extrabold">
+          {{ r.evaluation.marks_obtained }} / {{ r.evaluation.max_marks }} ({{ r.evaluation.percentage }}%)
+        </span>
+      </div>
+      <h4 class="text-base font-extrabold text-slate-900">{{ r.question.question_text }}</h4>
+      <div class="grid md:grid-cols-2 gap-4 mt-4 text-xs">
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+          <p class="font-extrabold text-slate-500 uppercase mb-1">Your Spoken Transcript</p>
+          <p class="text-slate-800 leading-relaxed">{{ r.transcript }}</p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-indigo-50 border border-indigo-100">
+          <p class="font-extrabold text-indigo-700 uppercase mb-1">Ideal Answer</p>
+          <p class="text-indigo-950 leading-relaxed">{{ r.question.ideal_answer }}</p>
+        </div>
+      </div>
+      <p class="text-xs text-slate-600 mt-3"><strong>AI Feedback:</strong> {{ r.evaluation.feedback_summary }} {{ r.evaluation.suggestions }}</p>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="flex justify-center gap-3">
+    <a href="{% url 'viva:setup' %}" class="px-6 py-3 rounded-xl bg-indigo-600 text-white text-xs font-bold">Take Another Viva</a>
+    <a href="{% url 'gamification:dashboard' %}" class="px-6 py-3 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold">Back to Dashboard</a>
+  </div>
+</div>
+{% endblock %}

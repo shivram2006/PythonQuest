@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block title %}AI Viva Bank — Admin CMS{% endblock %}
+{% block page_title %}AI Viva Question Bank Management{% endblock %}
+{% block content %}
+<div class="grid lg:grid-cols-12 gap-6">
+  <div class="lg:col-span-5 space-y-5">
+    <div class="pq-card p-6">
+      <a href="{% url 'admin_panel:dashboard' %}" class="text-xs font-bold text-indigo-600 hover:underline">← Admin Dashboard</a>
+      <h2 class="text-base font-extrabold text-slate-900 mt-3 mb-2">Bulk Import Viva Questions (JSON/CSV)</h2>
+      <form method="post" enctype="multipart/form-data" class="flex items-center gap-2">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="bulk_import">
+        <input type="file" name="import_file" accept=".json,.csv" required class="flex-1 text-xs">
+        <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Import</button>
+      </form>
+    </div>
+
+    <div class="pq-card p-6">
+      <h2 class="text-base font-extrabold text-slate-900 mb-3">Add AI Viva Question</h2>
+      <form method="post" class="space-y-3 text-xs">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create_viva">
+        <div class="grid grid-cols-2 gap-2">
+          <select name="unit_number" class="px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            {% for u in units %}<option value="{{ u.number }}">Unit {{ u.number }}</option>{% endfor %}
+          </select>
+          <input type="text" name="topic_name" required placeholder="Topic Name" class="px-3 py-2 rounded-xl border border-slate-300">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <select name="difficulty" class="px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            <option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option>
+          </select>
+          <input type="number" name="maximum_marks" value="10" class="px-3 py-2 rounded-xl border border-slate-300">
+        </div>
+        <textarea name="question_text" rows="2" required placeholder="Interview question..." class="w-full px-3 py-2 rounded-xl border border-slate-300"></textarea>
+        <textarea name="ideal_answer" rows="3" required placeholder="Ideal answer..." class="w-full px-3 py-2 rounded-xl border border-slate-300"></textarea>
+        <input type="text" name="keywords" placeholder="Keywords (comma-separated)" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+        <input type="text" name="important_concepts" placeholder="Important Concepts (comma-separated)" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+        <input type="text" name="follow_up_question" placeholder="Optional Follow-up Question" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-bold">Save Viva Question</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="lg:col-span-7 pq-card p-6">
+    <h2 class="text-base font-extrabold text-slate-900 mb-4">AI Viva Bank ({{ viva_questions.count }})</h2>
+    <div class="space-y-2.5 max-h-[650px] overflow-y-auto">
+      {% for vq in viva_questions %}
+      <div class="p-3.5 rounded-xl border border-slate-200 flex items-center justify-between gap-3 text-xs">
+        <div>
+          <span class="font-bold text-indigo-600">Unit {{ vq.unit.number }} • {{ vq.topic_name }} • {{ vq.difficulty|title }}</span>
+          <p class="font-bold text-slate-900">{{ vq.question_text }}</p>
+        </div>
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete_viva"><input type="hidden" name="viva_id" value="{{ vq.id }}">
+          <button class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 font-bold">Delete</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

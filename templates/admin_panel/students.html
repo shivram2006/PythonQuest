@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}Students — Admin CMS{% endblock %}
+{% block page_title %}Registered Students &amp; Progress{% endblock %}
+{% block content %}
+<div class="pq-card overflow-hidden">
+  <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+    <a href="{% url 'admin_panel:dashboard' %}" class="text-xs font-bold text-indigo-600 hover:underline">← Admin Dashboard</a>
+    <span class="text-xs font-bold text-slate-500">Total Students: {{ student_rows|length }}</span>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-xs sm:text-sm">
+      <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold uppercase text-slate-500">
+        <tr>
+          <th class="px-5 py-3">Student</th>
+          <th class="px-5 py-3">Semester / College</th>
+          <th class="px-5 py-3">XP / Level</th>
+          <th class="px-5 py-3">Topics Done</th>
+          <th class="px-5 py-3">Theory Answers</th>
+          <th class="px-5 py-3">Coding Solved</th>
+          <th class="px-5 py-3">AI Vivas</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for row in student_rows %}
+        <tr>
+          <td class="px-5 py-3">
+            <p class="font-bold text-slate-900">{{ row.profile.user.full_name }}</p>
+            <p class="text-[11px] text-slate-400">{{ row.profile.user.email }}</p>
+          </td>
+          <td class="px-5 py-3 text-xs text-slate-600">Sem {{ row.profile.semester }} • {{ row.profile.college_university|default:"—" }}</td>
+          <td class="px-5 py-3 font-extrabold text-indigo-600">{{ row.profile.total_xp }} XP (Lv.{{ row.profile.current_level }})</td>
+          <td class="px-5 py-3">{{ row.topics_done }}</td>
+          <td class="px-5 py-3">{{ row.ans_count }}</td>
+          <td class="px-5 py-3">{{ row.code_count }}</td>
+          <td class="px-5 py-3">{{ row.viva_count }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% block title %}Leaderboard — PythonQuest{% endblock %}
+{% block page_title %}Student Rankings &amp; Leaderboard{% endblock %}
+{% block content %}
+<!-- Scope Tabs -->
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+  <div class="flex flex-wrap items-center gap-2">
+    <a href="?scope=overall" class="px-4 py-2 rounded-xl text-xs font-bold {% if scope == 'overall' %}bg-indigo-600 text-white{% else %}bg-white border border-slate-200 text-slate-700{% endif %}">Overall</a>
+    <a href="?scope=weekly" class="px-4 py-2 rounded-xl text-xs font-bold {% if scope == 'weekly' %}bg-indigo-600 text-white{% else %}bg-white border border-slate-200 text-slate-700{% endif %}">Weekly</a>
+    <a href="?scope=monthly" class="px-4 py-2 rounded-xl text-xs font-bold {% if scope == 'monthly' %}bg-indigo-600 text-white{% else %}bg-white border border-slate-200 text-slate-700{% endif %}">Monthly</a>
+    <a href="?scope=unit&unit=1" class="px-4 py-2 rounded-xl text-xs font-bold {% if scope == 'unit' %}bg-indigo-600 text-white{% else %}bg-white border border-slate-200 text-slate-700{% endif %}">Unit-Wise</a>
+  </div>
+
+  {% if scope == 'unit' %}
+  <form method="get" class="flex items-center gap-2">
+    <input type="hidden" name="scope" value="unit">
+    <select name="unit" onchange="this.form.submit()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white">
+      {% for u in units %}
+      <option value="{{ u.number }}" {% if unit_number == u.number %}selected{% endif %}>Unit {{ u.number }}: {{ u.title }}</option>
+      {% endfor %}
+    </select>
+  </form>
+  {% endif %}
+</div>
+
+<!-- Top 3 Podium -->
+{% if podium %}
+<div class="grid md:grid-cols-3 gap-4 mb-6">
+  {% for p in podium %}
+  <div class="pq-card p-6 text-center pq-animate-in {% if p.rank == 1 %}border-2 border-amber-300 bg-gradient-to-b from-amber-50 to-white{% endif %}">
+    <div class="text-3xl mb-2">{% if p.rank == 1 %}🥇{% elif p.rank == 2 %}🥈{% else %}🥉{% endif %}</div>
+    <div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-50 flex items-center justify-center text-3xl">{{ p.profile.avatar_emoji }}</div>
+    <h3 class="text-base font-extrabold text-slate-900 mt-3">{{ p.user.full_name }}</h3>
+    <p class="text-xs text-slate-500">Lv.{{ p.level_number }} • {{ p.level_name }}</p>
+    <p class="text-xl font-extrabold text-indigo-600 mt-2">{{ p.xp }} XP</p>
+    <p class="text-[11px] text-slate-500 mt-1">{{ p.questions_solved }} solved • {{ p.accuracy }}% accuracy</p>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- Current Student Rank Banner -->
+{% if my_row %}
+<div class="pq-card p-4 mb-4 bg-indigo-50 border-indigo-200 flex items-center justify-between">
+  <div class="flex items-center gap-3">
+    <span class="px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-extrabold">Your Rank: #{{ my_row.rank }}</span>
+    <span class="text-sm font-bold text-indigo-950">{{ my_row.user.full_name }}</span>
+  </div>
+  <span class="text-sm font-extrabold text-indigo-700">{{ my_row.xp }} XP • {{ my_row.accuracy }}% Accuracy</span>
+</div>
+{% endif %}
+
+<!-- Full Rankings Table -->
+<div class="pq-card overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-xs sm:text-sm">
+      <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold uppercase text-slate-500">
+        <tr>
+          <th class="px-5 py-3.5">Rank</th>
+          <th class="px-5 py-3.5">Student</th>
+          <th class="px-5 py-3.5">Level</th>
+          <th class="px-5 py-3.5">Solved</th>
+          <th class="px-5 py-3.5">Accuracy</th>
+          <th class="px-5 py-3.5 text-right">XP</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for r in rows %}
+        <tr class="{% if r.user.id == request.user.id %}bg-indigo-50/50 font-semibold{% endif %}">
+          <td class="px-5 py-3.5 font-extrabold text-slate-700">#{{ r.rank }}</td>
+          <td class="px-5 py-3.5">
+            <div class="flex items-center gap-2.5">
+              <span class="text-xl">{{ r.profile.avatar_emoji }}</span>
+              <span class="font-bold text-slate-900">{{ r.user.full_name }}</span>
+            </div>
+          </td>
+          <td class="px-5 py-3.5 text-xs text-slate-600">Lv.{{ r.level_number }} {{ r.level_name }}</td>
+          <td class="px-5 py-3.5">{{ r.questions_solved }}</td>
+          <td class="px-5 py-3.5">{{ r.accuracy }}%</td>
+          <td class="px-5 py-3.5 text-right font-extrabold text-indigo-600">{{ r.xp }} XP</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

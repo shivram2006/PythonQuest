@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block title %}Theory Practice Engine — PythonQuest{% endblock %}
+{% block page_title %}Theory-Based Practice Engine{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+  <div>
+    <h2 class="text-2xl font-extrabold text-slate-900">Practice Python Theory &amp; Concepts</h2>
+    <p class="text-sm text-slate-500 mt-1">Earn +10 XP for theory answers and +5 XP for MCQs with intelligent partial-mark AI evaluation.</p>
+  </div>
+  <a href="{% url 'practice:history' %}" class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700">
+    View Submission History
+  </a>
+</div>
+
+<!-- Filters -->
+<form method="get" class="pq-card p-4 mb-6 grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+  <select name="unit" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
+    <option value="">All 5 Units</option>
+    {% for u in units %}
+    <option value="{{ u.number }}" {% if selected_unit == u.number|stringformat:"s" %}selected{% endif %}>Unit {{ u.number }}: {{ u.title }}</option>
+    {% endfor %}
+  </select>
+
+  <select name="type" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
+    <option value="">All Question Types</option>
+    {% for val, label in question_types %}
+    <option value="{{ val }}" {% if selected_type == val %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+
+  <select name="difficulty" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
+    <option value="">All Difficulties</option>
+    <option value="easy" {% if selected_difficulty == 'easy' %}selected{% endif %}>Easy</option>
+    <option value="medium" {% if selected_difficulty == 'medium' %}selected{% endif %}>Medium</option>
+    <option value="hard" {% if selected_difficulty == 'hard' %}selected{% endif %}>Hard</option>
+  </select>
+
+  <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Apply Filters</button>
+  <a href="{% url 'practice:hub' %}" class="px-4 py-2 rounded-xl border border-slate-200 text-center text-xs font-bold text-slate-600 hover:bg-slate-50">Reset</a>
+</form>
+
+<!-- Question List -->
+<div class="space-y-3">
+  {% for q in questions %}
+  <div class="pq-card pq-card-hover p-5 flex flex-wrap items-center justify-between gap-4 pq-animate-in">
+    <div class="min-w-0 flex-1">
+      <div class="flex flex-wrap items-center gap-2 mb-1.5">
+        <span class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-extrabold">Unit {{ q.unit.number }}</span>
+        <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">{{ q.get_question_type_display }}</span>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold {% if q.difficulty == 'easy' %}bg-emerald-50 text-emerald-700{% elif q.difficulty == 'medium' %}bg-amber-50 text-amber-700{% else %}bg-rose-50 text-rose-700{% endif %}">
+          {{ q.difficulty|title }}
+        </span>
+        <span class="text-[11px] font-bold text-slate-400">{{ q.max_marks }} Marks</span>
+        {% if q.id in solved_ids %}
+        <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">✓ Solved</span>
+        {% elif q.id in attempted_ids %}
+        <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">Attempted</span>
+        {% endif %}
+      </div>
+      <h3 class="text-sm sm:text-base font-bold text-slate-900">{{ q.question_text }}</h3>
+    </div>
+
+    <a href="{% url 'practice:question_solve' q.id %}" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0 transition">
+      Solve Question →
+    </a>
+  </div>
+  {% empty %}
+  <div class="pq-card p-10 text-center">
+    <p class="text-sm text-slate-500">No questions match your current filter. Try resetting filters or check back once the instructor uploads more questions.</p>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

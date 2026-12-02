@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block title %}Question Bank — Admin CMS{% endblock %}
+{% block page_title %}Theory &amp; MCQ Question Bank{% endblock %}
+{% block content %}
+<div class="grid lg:grid-cols-12 gap-6">
+  <div class="lg:col-span-5 space-y-5">
+    <!-- Bulk Import -->
+    <div class="pq-card p-6">
+      <a href="{% url 'admin_panel:dashboard' %}" class="text-xs font-bold text-indigo-600 hover:underline">← Admin Dashboard</a>
+      <h2 class="text-base font-extrabold text-slate-900 mt-3 mb-2">Bulk Import (JSON / CSV)</h2>
+      <p class="text-[11px] text-slate-500 mb-3">Supports fields: unit, question_type, question, ideal_answer, keywords, important_concepts, max_marks, difficulty.</p>
+      <form method="post" enctype="multipart/form-data" class="flex items-center gap-2">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="bulk_import">
+        <input type="file" name="import_file" accept=".json,.csv" required class="flex-1 text-xs">
+        <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Import</button>
+      </form>
+    </div>
+
+    <!-- Add Single Question -->
+    <div class="pq-card p-6">
+      <h2 class="text-base font-extrabold text-slate-900 mb-3">Add New Question</h2>
+      <form method="post" class="space-y-3 text-xs">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create_question">
+        <div class="grid grid-cols-2 gap-2">
+          <select name="unit_number" class="px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            {% for u in units %}<option value="{{ u.number }}">Unit {{ u.number }}</option>{% endfor %}
+          </select>
+          <select name="question_type" class="px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            {% for val, lbl in question_types %}<option value="{{ val }}">{{ lbl }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <select name="difficulty" class="px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            <option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option>
+          </select>
+          <input type="number" name="max_marks" value="5" placeholder="Marks" class="px-3 py-2 rounded-xl border border-slate-300">
+        </div>
+        <textarea name="question_text" rows="3" required placeholder="Question text..." class="w-full px-3 py-2 rounded-xl border border-slate-300"></textarea>
+        <textarea name="ideal_answer" rows="3" placeholder="Ideal / Model Answer..." class="w-full px-3 py-2 rounded-xl border border-slate-300"></textarea>
+        <input type="text" name="keywords" placeholder="Keywords (comma-separated)" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+        <input type="text" name="concepts" placeholder="Important Concepts (comma-separated)" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+        <label class="inline-flex items-center gap-1.5"><input type="checkbox" name="is_published" checked> Publish immediately</label>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-bold">Add Question</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Question List -->
+  <div class="lg:col-span-7 pq-card p-6">
+    <h2 class="text-base font-extrabold text-slate-900 mb-4">Question Bank ({{ questions|length }})</h2>
+    <div class="space-y-2.5 max-h-[700px] overflow-y-auto">
+      {% for q in questions %}
+      <div class="p-3.5 rounded-xl border border-slate-200 flex items-center justify-between gap-3 text-xs">
+        <div class="min-w-0">
+          <span class="font-bold text-indigo-600">U{{ q.unit.number }} • {{ q.get_question_type_display }} • {{ q.max_marks }}m</span>
+          <p class="font-bold text-slate-900 truncate">{{ q.question_text }}</p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="toggle_publish"><input type="hidden" name="question_id" value="{{ q.id }}">
+            <button class="px-2.5 py-1 rounded-lg {% if q.is_published %}bg-emerald-50 text-emerald-700{% else %}bg-slate-100 text-slate-500{% endif %} font-bold">{% if q.is_published %}Published{% else %}Draft{% endif %}</button>
+          </form>
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete_question"><input type="hidden" name="question_id" value="{{ q.id }}">
+            <button class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 font-bold">Del</button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

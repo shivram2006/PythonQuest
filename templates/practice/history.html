@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block title %}Practice History — PythonQuest{% endblock %}
+{% block page_title %}Your Theory Practice History{% endblock %}
+{% block content %}
+<div class="pq-card p-6">
+  <div class="flex items-center justify-between mb-4">
+    <h2 class="text-lg font-extrabold text-slate-900">Recent Evaluations</h2>
+    <a href="{% url 'practice:hub' %}" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Practice More</a>
+  </div>
+  {% if answers %}
+  <div class="space-y-3">
+    {% for ans in answers %}
+    <div class="p-4 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+      <div class="min-w-0 flex-1">
+        <span class="text-[11px] font-bold text-indigo-600">Unit {{ ans.question.unit.number }} • {{ ans.question.get_question_type_display }}</span>
+        <h3 class="text-sm font-bold text-slate-900 truncate">{{ ans.question.question_text }}</h3>
+        <p class="text-xs text-slate-500 mt-1 truncate">Your answer: {{ ans.submitted_text }}</p>
+      </div>
+      <div class="text-right shrink-0">
+        <span class="px-3 py-1 rounded-full text-xs font-extrabold {% if ans.is_correct %}bg-emerald-50 text-emerald-700{% else %}bg-amber-50 text-amber-700{% endif %}">
+          {{ ans.marks_obtained }}/{{ ans.max_marks }} ({{ ans.percentage }}%)
+        </span>
+        <div class="mt-1">
+          <a href="{% url 'practice:question_solve' ans.question.id %}" class="text-[11px] font-bold text-indigo-600 hover:underline">Retry →</a>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="text-sm text-slate-500">No practice submissions yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

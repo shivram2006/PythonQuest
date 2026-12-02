@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}Admin CMS — PythonQuest{% endblock %}
+{% block page_title %}Instructor / Admin Content Management{% endblock %}
+{% block content %}
+<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+  <div class="pq-card p-5">
+    <p class="text-xs font-bold text-slate-400 uppercase">Registered Students</p>
+    <p class="text-3xl font-extrabold text-slate-900 mt-1">{{ stats.students_count }}</p>
+  </div>
+  <div class="pq-card p-5">
+    <p class="text-xs font-bold text-slate-400 uppercase">Published Notes</p>
+    <p class="text-3xl font-extrabold text-indigo-600 mt-1">{{ stats.notes_count }}</p>
+  </div>
+  <div class="pq-card p-5">
+    <p class="text-xs font-bold text-slate-400 uppercase">Practice Questions</p>
+    <p class="text-3xl font-extrabold text-emerald-600 mt-1">{{ stats.questions_count }}</p>
+  </div>
+  <div class="pq-card p-5">
+    <p class="text-xs font-bold text-slate-400 uppercase">AI Viva Questions</p>
+    <p class="text-3xl font-extrabold text-amber-600 mt-1">{{ stats.viva_count }}</p>
+  </div>
+  <div class="pq-card p-5">
+    <p class="text-xs font-bold text-slate-400 uppercase">Code Submissions</p>
+    <p class="text-3xl font-extrabold text-slate-900 mt-1">{{ stats.submissions_count }}</p>
+  </div>
+  <div class="pq-card p-5">
+    <p class="text-xs font-bold text-slate-400 uppercase">AI Viva Sessions</p>
+    <p class="text-3xl font-extrabold text-indigo-600 mt-1">{{ stats.viva_sessions_count }}</p>
+  </div>
+</div>
+
+<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+  <a href="{% url 'admin_panel:courses' %}" class="pq-card pq-card-hover p-6 block">
+    <h3 class="text-base font-extrabold text-slate-900">📚 Course &amp; Topics</h3>
+    <p class="text-xs text-slate-500 mt-1">Manage the 5 official units, course outcomes, topics &amp; subtopics.</p>
+  </a>
+  <a href="{% url 'admin_panel:notes' %}" class="pq-card pq-card-hover p-6 block">
+    <h3 class="text-base font-extrabold text-slate-900">📄 Notes Upload &amp; Mapping</h3>
+    <p class="text-xs text-slate-500 mt-1">Upload PDF, DOCX, Images, or structured text mapped to topics.</p>
+  </a>
+  <a href="{% url 'admin_panel:questions' %}" class="pq-card pq-card-hover p-6 block">
+    <h3 class="text-base font-extrabold text-slate-900">🧠 Question Bank &amp; Import</h3>
+    <p class="text-xs text-slate-500 mt-1">Add theory/MCQ questions, ideal answers, keywords &amp; JSON/CSV bulk import.</p>
+  </a>
+  <a href="{% url 'admin_panel:viva' %}" class="pq-card pq-card-hover p-6 block">
+    <h3 class="text-base font-extrabold text-slate-900">🎙️ AI Viva Question Bank</h3>
+    <p class="text-xs text-slate-500 mt-1">Manage interview questions, ideal answers, concepts &amp; bulk import.</p>
+  </a>
+  <a href="{% url 'admin_panel:students' %}" class="pq-card pq-card-hover p-6 block">
+    <h3 class="text-base font-extrabold text-slate-900">🎓 Student Analytics</h3>
+    <p class="text-xs text-slate-500 mt-1">View registered students, XP, rankings, quiz attempts &amp; Viva reports.</p>
+  </a>
+</div>
+{% endblock %}

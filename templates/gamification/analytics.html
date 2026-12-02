@@ -1,0 +1,147 @@
+{% extends 'base.html' %}
+{% block title %}My Analytics — PythonQuest{% endblock %}
+{% block page_title %}Individual Performance Analytics{% endblock %}
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="grid lg:grid-cols-12 gap-6">
+  <!-- Unit Performance Chart -->
+  <div class="lg:col-span-7 pq-card p-6 pq-animate-in">
+    <h2 class="text-base font-extrabold text-slate-900 mb-4">Unit-Wise Accuracy &amp; Completion (%)</h2>
+    <canvas id="unitChart" height="160"></canvas>
+  </div>
+
+  <!-- 30-Day Streak Heatmap -->
+  <div class="lg:col-span-5 pq-card p-6 pq-animate-in pq-stagger-1">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-base font-extrabold text-slate-900">30-Day Learning Heatmap</h2>
+      <span class="text-xs font-extrabold text-amber-600">🔥 {{ streak.current_streak }}d Streak</span>
+    </div>
+    <div class="grid grid-cols-10 gap-2 mt-4">
+      {% for day in heatmap_days %}
+      <div class="aspect-square rounded-md heatmap-{{ day.level }}" title="{{ day.date }}: {{ day.count }} activities, {{ day.xp }} XP"></div>
+      {% endfor %}
+    </div>
+    <p class="text-[11px] text-slate-500 mt-4">Complete theory questions, topics, coding challenges, or AI Viva daily to keep your streak alive.</p>
+  </div>
+
+  <!-- AI Viva Performance & Score Trend -->
+  <div class="lg:col-span-12 pq-card p-6 pq-animate-in">
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+      <div>
+        <h2 class="text-base font-extrabold text-slate-900">🎙️ AI Viva Interview Scores &amp; Trend</h2>
+        <p class="text-xs text-slate-500">Completed: <strong>{{ viva_count }}</strong> • Average: <strong class="text-indigo-600">{{ viva_avg }}%</strong> • Best: <strong class="text-emerald-600">{{ viva_best }}%</strong></p>
+      </div>
+      <a href="{% url 'viva:setup' %}" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Take New AI Viva →</a>
+    </div>
+    {% if viva_sessions %}
+    <div class="grid lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-7">
+        <canvas id="vivaChart" height="120"></canvas>
+      </div>
+      <div class="lg:col-span-5 space-y-2 max-h-60 overflow-y-auto">
+        {% for vs in viva_sessions %}
+        <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between text-xs">
+          <div>
+            <p class="font-bold text-slate-900">{% if vs.unit %}Unit {{ vs.unit.number }}: {{ vs.unit.title }}{% else %}Full 5-Unit Syllabus{% endif %}</p>
+            <p class="text-[11px] text-slate-400">{{ vs.started_at|date:"M d, Y • H:i" }} • {{ vs.marks_obtained }}/{{ vs.total_marks }} Marks</p>
+          </div>
+          <a href="{% url 'viva:report' vs.id %}" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-extrabold shrink-0">{{ vs.overall_percentage }}%</a>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <p class="text-xs text-slate-500">No completed AI Viva sessions yet. Complete an AI Viva interview to track your spoken score trend here!</p>
+    {% endif %}
+  </div>
+
+  <!-- All Badges Showcase -->
+  <div class="lg:col-span-7 pq-card p-6">
+    <h2 class="text-base font-extrabold text-slate-900 mb-4">Achievements &amp; Badges</h2>
+    <div class="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
+      {% for b in all_badges %}
+      <div class="p-4 rounded-2xl border {% if b.id in unlocked_ids %}bg-amber-50 border-amber-200{% else %}bg-slate-50 border-slate-200 opacity-60{% endif %}">
+        <div class="text-3xl">{{ b.icon }}</div>
+        <h3 class="text-xs font-extrabold text-slate-900 mt-2">{{ b.name }}</h3>
+        <p class="text-[11px] text-slate-500 mt-0.5">{{ b.description }}</p>
+        <span class="inline-block mt-2 text-[10px] font-extrabold {% if b.id in unlocked_ids %}text-emerald-700{% else %}text-slate-400{% endif %}">
+          {% if b.id in unlocked_ids %}✓ Unlocked (+{{ b.xp_reward }} XP){% else %}Locked (+{{ b.xp_reward }} XP){% endif %}
+        </span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Recent XP Ledger -->
+  <div class="lg:col-span-5 pq-card p-6">
+    <h2 class="text-base font-extrabold text-slate-900 mb-4">Verified XP History</h2>
+    <div class="space-y-2.5 max-h-96 overflow-y-auto">
+      {% for tx in xp_history %}
+      <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
+        <div>
+          <p class="font-bold text-slate-800">{{ tx.description }}</p>
+          <p class="text-[10px] text-slate-400">{{ tx.created_at|date:"M d, Y • H:i" }}</p>
+        </div>
+        <span class="font-extrabold text-indigo-600">+{{ tx.amount }} XP</span>
+      </div>
+      {% empty %}
+      <p class="text-xs text-slate-500">No XP transactions yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+const ctx = document.getElementById('unitChart');
+new Chart(ctx, {
+  type: 'bar',
+  data: {
+    labels: {{ unit_labels_json|safe }},
+    datasets: [
+      {
+        label: 'Topic Completion (%)',
+        data: {{ unit_completion_json|safe }},
+        backgroundColor: '#4f46e5',
+        borderRadius: 6
+      },
+      {
+        label: 'Practice Accuracy (%)',
+        data: {{ unit_accuracies_json|safe }},
+        backgroundColor: '#10b981',
+        borderRadius: 6
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    scales: { y: { beginAtZero: true, max: 100 } }
+  }
+});
+
+const vivaCtx = document.getElementById('vivaChart');
+if (vivaCtx) {
+  new Chart(vivaCtx, {
+    type: 'line',
+    data: {
+      labels: {{ viva_labels_json|safe }},
+      datasets: [{
+        label: 'AI Viva Score (%)',
+        data: {{ viva_scores_json|safe }},
+        borderColor: '#10b981',
+        backgroundColor: 'rgba(16, 185, 129, 0.12)',
+        fill: true,
+        tension: 0.3,
+        pointRadius: 5
+      }]
+    },
+    options: {
+      responsive: true,
+      scales: { y: { beginAtZero: true, max: 100 } }
+    }
+  });
+}
+</script>
+{% endblock %}

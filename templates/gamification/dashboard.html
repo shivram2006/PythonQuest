@@ -1,0 +1,206 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard — PythonQuest{% endblock %}
+{% block page_title %}Student Dashboard{% endblock %}
+{% block content %}
+<!-- Hero Welcome & Level Banner -->
+<section class="pq-card p-6 sm:p-8 bg-gradient-to-r from-indigo-600 via-indigo-700 to-slate-900 text-white border-0 mb-6 pq-animate-in">
+  <div class="flex flex-wrap items-center justify-between gap-6">
+    <div class="flex items-center gap-4">
+      <div class="w-16 h-16 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center text-4xl shadow-inner">
+        {{ profile.avatar_emoji }}
+      </div>
+      <div>
+        <span class="px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-extrabold uppercase tracking-wider">
+          {{ level_info.badge_icon }} Level {{ level_info.level_number }} • {{ level_info.level_name }}
+        </span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold mt-1">Welcome back, {{ request.user.full_name }}!</h2>
+        <p class="text-indigo-100 text-xs sm:text-sm mt-1">
+          Course Completion: <strong>{{ course_completion_pct }}%</strong> • Leaderboard Rank: <strong>#{{ my_rank }}</strong> of {{ total_students }}
+        </p>
+      </div>
+    </div>
+
+    <div class="w-full lg:w-72 bg-white/10 backdrop-blur rounded-2xl p-4">
+      <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+        <span>⚡ <span data-count-up="{{ level_info.current_xp }}">{{ level_info.current_xp }}</span> XP</span>
+        <span>{{ level_info.xp_to_next }} XP to next level</span>
+      </div>
+      <div class="w-full h-2.5 bg-white/20 rounded-full overflow-hidden">
+        <div class="h-full bg-emerald-400 rounded-full pq-progress-fill" style="width: {{ level_info.progress_pct }}%"></div>
+      </div>
+      <div class="flex items-center justify-between text-[11px] text-indigo-100 mt-2">
+        <span>🔥 {{ streak.current_streak }}-day streak</span>
+        <span>Best: {{ streak.longest_streak }}d</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Key Metrics Grid -->
+<section class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4 mb-6">
+  <div class="pq-card p-4 pq-animate-in pq-stagger-1">
+    <p class="text-[11px] font-bold text-slate-400 uppercase">Questions Attempted</p>
+    <p class="text-2xl font-extrabold text-slate-900 mt-1" data-count-up="{{ total_attempted }}">{{ total_attempted }}</p>
+  </div>
+  <div class="pq-card p-4 pq-animate-in pq-stagger-2">
+    <p class="text-[11px] font-bold text-slate-400 uppercase">Correct Answers</p>
+    <p class="text-2xl font-extrabold text-emerald-600 mt-1" data-count-up="{{ correct_answers }}">{{ correct_answers }}</p>
+  </div>
+  <div class="pq-card p-4 pq-animate-in pq-stagger-3">
+    <p class="text-[11px] font-bold text-slate-400 uppercase">Overall Accuracy</p>
+    <p class="text-2xl font-extrabold text-indigo-600 mt-1">{{ overall_accuracy }}%</p>
+  </div>
+  <div class="pq-card p-4 pq-animate-in pq-stagger-4">
+    <p class="text-[11px] font-bold text-slate-400 uppercase">Coding Solved</p>
+    <p class="text-2xl font-extrabold text-slate-900 mt-1">{{ coding_completed }}</p>
+  </div>
+  <div class="pq-card p-4 pq-animate-in pq-stagger-5">
+    <p class="text-[11px] font-bold text-slate-400 uppercase">AI Viva Avg</p>
+    <p class="text-2xl font-extrabold text-amber-600 mt-1">{{ viva_avg }}%</p>
+    <p class="text-[11px] text-slate-400">{{ viva_count }} session{{ viva_count|pluralize }}</p>
+  </div>
+  <div class="pq-card p-4 pq-animate-in pq-stagger-5">
+    <p class="text-[11px] font-bold text-slate-400 uppercase">Course Progress</p>
+    <p class="text-2xl font-extrabold text-emerald-600 mt-1">{{ course_completion_pct }}%</p>
+  </div>
+</section>
+
+<!-- Main Two-Column Grid -->
+<div class="grid lg:grid-cols-12 gap-6">
+  <!-- Left 8 Cols: 5 Unit Progress Cards + Continue Learning -->
+  <div class="lg:col-span-8 space-y-6">
+    <!-- Continue Learning + Daily Challenge -->
+    <div class="grid sm:grid-cols-2 gap-4">
+      <div class="pq-card pq-card-hover p-5 flex flex-col justify-between">
+        <div>
+          <span class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-extrabold uppercase">Continue Learning</span>
+          {% if continue_topic %}
+          <h3 class="text-base font-extrabold text-slate-900 mt-2">{{ continue_topic.title }}</h3>
+          <p class="text-xs text-slate-500 mt-1">Unit {{ continue_topic.unit.number }}: {{ continue_topic.unit.title }}</p>
+          {% else %}
+          <h3 class="text-base font-extrabold text-emerald-700 mt-2">All Syllabus Topics Completed! 🎉</h3>
+          <p class="text-xs text-slate-500 mt-1">Review notes or challenge yourself with a Mock Exam.</p>
+          {% endif %}
+        </div>
+        {% if continue_topic %}
+        <a href="{% url 'curriculum:topic_reader' continue_topic.slug %}" class="mt-4 inline-block text-center py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+          Resume Topic →
+        </a>
+        {% else %}
+        <a href="{% url 'gamification:mock_exams' %}" class="mt-4 inline-block text-center py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Take Mock Exam →</a>
+        {% endif %}
+      </div>
+
+      <div class="pq-card pq-card-hover p-5 flex flex-col justify-between border-amber-200 bg-gradient-to-br from-amber-50/60 to-white">
+        <div>
+          <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold uppercase">⚡ Daily Challenge</span>
+          {% if daily_challenge %}
+          <h3 class="text-sm font-extrabold text-slate-900 mt-2 line-clamp-2">{{ daily_challenge.question_text }}</h3>
+          <p class="text-xs text-slate-500 mt-1">Unit {{ daily_challenge.unit.number }} • {{ daily_challenge.max_marks }} Marks</p>
+          {% else %}
+          <h3 class="text-sm font-extrabold text-slate-900 mt-2">Practice Python Theory</h3>
+          {% endif %}
+        </div>
+        {% if daily_challenge %}
+        <a href="{% url 'practice:question_solve' daily_challenge.id %}" class="mt-4 inline-block text-center py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition">
+          Attempt Daily Challenge →
+        </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Five Official Units Progress -->
+    <div class="pq-card p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-extrabold text-slate-900">Five-Unit Syllabus Progress</h3>
+        <a href="{% url 'curriculum:unit_list' %}" class="text-xs font-bold text-indigo-600 hover:underline">View All Notes →</a>
+      </div>
+      <div class="space-y-3.5">
+        {% for uc in unit_cards %}
+        <a href="{% url 'curriculum:unit_detail' uc.unit.number %}" class="block p-3.5 rounded-xl border border-slate-100 hover:border-indigo-200 hover:bg-indigo-50/30 transition">
+          <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+            <span class="text-slate-800">Unit {{ uc.unit.number }}: {{ uc.unit.title }}</span>
+            <span class="text-indigo-600">{{ uc.completed_topics }}/{{ uc.total_topics }} ({{ uc.progress_pct }}%)</span>
+          </div>
+          <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div class="h-full bg-indigo-600 rounded-full pq-progress-fill" style="width: {{ uc.progress_pct }}%"></div>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Recently Studied Topics -->
+    {% if recent_progress %}
+    <div class="pq-card p-6">
+      <h3 class="text-base font-extrabold text-slate-900 mb-3">Recently Studied Topics</h3>
+      <div class="grid sm:grid-cols-2 gap-3">
+        {% for rp in recent_progress %}
+        <a href="{% url 'curriculum:topic_reader' rp.topic.slug %}" class="p-3.5 rounded-xl border border-slate-200 hover:border-indigo-300 transition flex items-center justify-between">
+          <div class="min-w-0">
+            <p class="text-[11px] font-bold text-indigo-600">Unit {{ rp.topic.unit.number }}</p>
+            <p class="text-xs font-extrabold text-slate-900 truncate">{{ rp.topic.title }}</p>
+          </div>
+          <span class="text-xs font-bold {% if rp.is_completed %}text-emerald-600{% else %}text-slate-400{% endif %}">
+            {% if rp.is_completed %}✓ Done{% else %}{{ rp.reading_progress }}%{% endif %}
+          </span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Right 4 Cols: Daily Missions & Badges -->
+  <div class="lg:col-span-4 space-y-6">
+    <!-- Daily Missions -->
+    <div class="pq-card p-5">
+      <h3 class="text-base font-extrabold text-slate-900 mb-3">🎯 Daily Missions</h3>
+      <div class="space-y-3">
+        {% for mc in mission_cards %}
+        <div class="p-3.5 rounded-xl border {% if mc.is_completed %}bg-emerald-50 border-emerald-200{% else %}bg-slate-50 border-slate-200{% endif %}">
+          <div class="flex items-center justify-between text-xs font-bold">
+            <span class="text-slate-900">{{ mc.mission.title }}</span>
+            <span class="text-indigo-600">+{{ mc.mission.xp_reward }} XP</span>
+          </div>
+          <div class="w-full h-1.5 bg-white rounded-full overflow-hidden mt-2">
+            <div class="h-full {% if mc.is_completed %}bg-emerald-500{% else %}bg-indigo-500{% endif %} rounded-full" style="width: {{ mc.pct }}%"></div>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-1">{{ mc.progress }} / {{ mc.mission.target_count }} {% if mc.is_completed %}• Completed ✓{% endif %}</p>
+        </div>
+        {% empty %}
+        <p class="text-xs text-slate-500">Missions will appear here daily.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="pq-card p-5 space-y-2.5">
+      <h3 class="text-base font-extrabold text-slate-900 mb-2">Quick Launch</h3>
+      <a href="{% url 'practice:hub' %}" class="block w-full py-2.5 px-4 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition">🧠 Practice Theory Questions</a>
+      <a href="{% url 'viva:setup' %}" class="block w-full py-2.5 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold transition">🎙️ Start AI Viva Interview</a>
+      <a href="{% url 'coding:list' %}" class="block w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">💻 Open Python Coding Lab</a>
+    </div>
+
+    <!-- Recent Achievements -->
+    <div class="pq-card p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-extrabold text-slate-900">🏆 Badges Earned</h3>
+        <a href="{% url 'gamification:analytics' %}" class="text-xs font-bold text-indigo-600 hover:underline">All</a>
+      </div>
+      {% if recent_badges %}
+      <div class="grid grid-cols-3 gap-2.5">
+        {% for sb in recent_badges %}
+        <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-100 text-center" title="{{ sb.achievement.description }}">
+          <div class="text-2xl">{{ sb.achievement.icon }}</div>
+          <p class="text-[10px] font-bold text-slate-800 mt-1 truncate">{{ sb.achievement.name }}</p>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-xs text-slate-500">Solve questions and complete topics to unlock badges!</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

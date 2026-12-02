@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}My Bookmarks — PythonQuest{% endblock %}
+{% block page_title %}Bookmarked Notes{% endblock %}
+{% block content %}
+<div class="pq-card p-6">
+  <h2 class="text-lg font-extrabold text-slate-900 mb-4">Saved Study Notes</h2>
+  {% if bookmarks %}
+  <div class="space-y-3">
+    {% for bm in bookmarks %}
+    <div class="p-4 rounded-xl border border-slate-200 flex items-center justify-between gap-4">
+      <div>
+        <span class="text-[11px] font-bold text-indigo-600">Unit {{ bm.note.topic.unit.number }} • {{ bm.note.topic.title }}</span>
+        <h3 class="text-sm font-extrabold text-slate-900">{{ bm.note.title }}</h3>
+      </div>
+      <a href="{% url 'curriculum:topic_reader' bm.note.topic.slug %}" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Open Note</a>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="text-sm text-slate-500">You haven't bookmarked any notes yet. Open any unit topic to save notes for quick revision.</p>
+  {% endif %}
+</div>
+{% endblock %}

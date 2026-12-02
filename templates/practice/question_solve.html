@@ -1,0 +1,281 @@
+{% extends 'base.html' %}
+{% block title %}Solve Question — PythonQuest{% endblock %}
+{% block page_title %}Unit {{ question.unit.number }} • {{ question.get_question_type_display }}{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-6">
+  <div class="flex items-center justify-between">
+    <a href="{% url 'practice:hub' %}?unit={{ question.unit.number }}" class="text-xs font-bold text-indigo-600 hover:underline">← Back to Unit {{ question.unit.number }} Questions</a>
+    <div class="flex items-center gap-2">
+      {% if prev_q_id %}<a href="{% url 'practice:question_solve' prev_q_id %}" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold bg-white">← Prev</a>{% endif %}
+      {% if next_q_id %}<a href="{% url 'practice:question_solve' next_q_id %}" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold">Next →</a>{% endif %}
+    </div>
+  </div>
+
+  <!-- Question Card -->
+  <div class="pq-card p-6 sm:p-8 pq-animate-in">
+    <div class="flex flex-wrap items-center gap-2 mb-3">
+      <span class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-extrabold">Unit {{ question.unit.number }}: {{ question.unit.title }}</span>
+      {% if question.topic %}<span class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">{{ question.topic.title }}</span>{% endif %}
+      <span class="px-3 py-1 rounded-full bg-amber-50 text-amber-800 text-xs font-extrabold">{{ question.max_marks }} Marks</span>
+      <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">{{ question.difficulty|title }}</span>
+    </div>
+
+    <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug">{{ question.question_text }}</h2>
+
+    {% if question.code_snippet %}
+    <pre class="mt-4 p-4 rounded-xl bg-slate-900 text-emerald-300 text-xs sm:text-sm font-mono overflow-x-auto">{{ question.code_snippet }}</pre>
+    {% endif %}
+
+    <!-- Answer Form -->
+    <form id="answer-form" class="mt-6 space-y-4">
+      {% if question.is_objective %}
+        <div class="space-y-2.5">
+          {% for opt in question.options.all %}
+          <label class="flex items-center gap-3 p-4 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 cursor-pointer transition">
+            <input type="radio" name="option_id" value="{{ opt.id }}" class="w-4 h-4 text-indigo-600 focus:ring-indigo-500">
+            <span class="text-sm font-semibold text-slate-800">{{ opt.option_text }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <label class="text-xs font-bold text-slate-700">Your Answer (Type or Speak — AI Evaluates Concepts, Keywords &amp; Correctness)</label>
+            <div class="flex items-center gap-3">
+              <div id="practice-rec-indicator" class="hidden flex items-center gap-1.5 text-xs font-bold text-amber-700">
+                <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+                <span>Listening <span id="practice-rec-timer">0s</span></span>
+              </div>
+              <button type="button" id="practice-mic-btn" onclick="togglePracticeMic()"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-bold transition">
+                <span>🎙️</span>
+                <span id="practice-mic-label">Speak Answer</span>
+              </button>
+              <span id="word-count" class="text-xs font-bold text-slate-400">0 words</span>
+            </div>
+          </div>
+          <textarea id="answer-text" rows="6" placeholder="Write or speak a clear, complete explanation in your own words..."
+            class="w-full p-4 rounded-2xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm leading-relaxed"></textarea>
+        </div>
+      {% endif %}
+
+      <div class="flex items-center gap-3">
+        <button id="submit-btn" type="submit" class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-lg shadow-indigo-600/20 transition">
+          Submit Answer
+        </button>
+        <span id="eval-spinner" class="hidden text-xs font-bold text-indigo-600">Evaluating your response...</span>
+      </div>
+    </form>
+  </div>
+
+  <!-- AI Evaluation Feedback Panel -->
+  <div id="feedback-panel" class="hidden pq-card p-6 sm:p-8 border-2 pq-animate-in">
+    <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
+      <div>
+        <span id="fb-badge" class="px-3 py-1 rounded-full text-xs font-extrabold uppercase">Evaluated</span>
+        <h3 id="fb-summary" class="text-lg font-extrabold text-slate-900 mt-2"></h3>
+      </div>
+      <div class="text-right">
+        <p class="text-xs font-bold text-slate-400 uppercase">Score</p>
+        <p id="fb-marks" class="text-2xl font-extrabold text-indigo-600"></p>
+      </div>
+    </div>
+
+    <div class="grid sm:grid-cols-2 gap-4 mt-5">
+      <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-100">
+        <p class="text-xs font-extrabold text-emerald-800 uppercase mb-2">Matched Keywords</p>
+        <div id="fb-matched-kw" class="flex flex-wrap gap-1.5 text-xs"></div>
+      </div>
+      <div class="p-4 rounded-2xl bg-amber-50 border border-amber-100">
+        <p class="text-xs font-extrabold text-amber-800 uppercase mb-2">Missing Concepts</p>
+        <div id="fb-missing-concepts" class="flex flex-wrap gap-1.5 text-xs"></div>
+      </div>
+    </div>
+
+    <div class="mt-4 space-y-3 text-sm">
+      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+        <p class="text-xs font-extrabold text-slate-500 uppercase mb-1">Suggestions for Improvement</p>
+        <p id="fb-suggestions" class="text-slate-700"></p>
+      </div>
+      <div id="fb-model-box" class="p-4 rounded-2xl bg-indigo-50 border border-indigo-100">
+        <p class="text-xs font-extrabold text-indigo-700 uppercase mb-1">Reference / Model Answer</p>
+        <p id="fb-model" class="text-indigo-950"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Previous Attempts -->
+  {% if previous_answers %}
+  <div class="pq-card p-6">
+    <h3 class="text-sm font-extrabold text-slate-900 mb-3">Your Recent Attempts</h3>
+    <div class="space-y-2">
+      {% for ans in previous_answers %}
+      <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
+        <span class="truncate max-w-lg text-slate-700">{{ ans.submitted_text }}</span>
+        <span class="font-extrabold {% if ans.is_correct %}text-emerald-600{% else %}text-amber-600{% endif %}">
+          {{ ans.marks_obtained }}/{{ ans.max_marks }} ({{ ans.percentage }}%)
+        </span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+const txtArea = document.getElementById('answer-text');
+function updateWordCount() {
+  if (!txtArea) return;
+  const words = txtArea.value.trim().split(/\s+/).filter(Boolean).length;
+  document.getElementById('word-count').textContent = `${words} word${words === 1 ? '' : 's'}`;
+}
+if (txtArea) {
+  txtArea.addEventListener('input', updateWordCount);
+}
+
+let pRecognition = null;
+let pMediaRecorder = null;
+let pAudioChunks = [];
+let pRecording = false;
+let pTimer = null;
+let pSeconds = 0;
+
+async function togglePracticeMic() {
+  if (pRecording) {
+    stopPracticeMic();
+  } else {
+    await startPracticeMic();
+  }
+}
+
+async function startPracticeMic() {
+  pRecording = true;
+  pSeconds = 0;
+  pAudioChunks = [];
+  const micBtn = document.getElementById('practice-mic-btn');
+  micBtn.classList.replace('bg-indigo-50', 'bg-rose-600');
+  micBtn.classList.replace('text-indigo-700', 'text-white');
+  micBtn.classList.replace('border-indigo-200', 'border-rose-600');
+  document.getElementById('practice-mic-label').textContent = 'Stop Speaking';
+  document.getElementById('practice-rec-indicator').classList.remove('hidden');
+
+  pTimer = setInterval(() => {
+    pSeconds += 1;
+    document.getElementById('practice-rec-timer').textContent = `${pSeconds}s`;
+  }, 1000);
+
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SpeechRec) {
+    pRecognition = new SpeechRec();
+    pRecognition.continuous = true;
+    pRecognition.interimResults = true;
+    pRecognition.lang = 'en-US';
+    const baseText = txtArea.value ? txtArea.value.trim() + ' ' : '';
+    pRecognition.onresult = (event) => {
+      let spoken = '';
+      for (let i = 0; i < event.results.length; i++) {
+        spoken += event.results[i][0].transcript;
+      }
+      txtArea.value = (baseText + spoken).trim();
+      updateWordCount();
+    };
+    try { pRecognition.start(); } catch (e) {}
+  }
+
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      pMediaRecorder = new MediaRecorder(stream);
+      pMediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) pAudioChunks.push(e.data); };
+      pMediaRecorder.start();
+    } catch (e) {}
+  }
+}
+
+function stopPracticeMic() {
+  pRecording = false;
+  clearInterval(pTimer);
+  const micBtn = document.getElementById('practice-mic-btn');
+  micBtn.classList.replace('bg-rose-600', 'bg-indigo-50');
+  micBtn.classList.replace('text-white', 'text-indigo-700');
+  micBtn.classList.replace('border-rose-600', 'border-indigo-200');
+  document.getElementById('practice-mic-label').textContent = 'Speak Answer';
+  document.getElementById('practice-rec-indicator').classList.add('hidden');
+  if (pRecognition) { try { pRecognition.stop(); } catch (e) {} }
+  if (pMediaRecorder && pMediaRecorder.state !== 'inactive') {
+    try { pMediaRecorder.stop(); } catch (e) {}
+  }
+}
+
+document.getElementById('answer-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (pRecording) stopPracticeMic();
+  const btn = document.getElementById('submit-btn');
+  const spinner = document.getElementById('eval-spinner');
+  btn.disabled = true;
+  spinner.classList.remove('hidden');
+
+  const formData = new FormData();
+  const checkedOpt = document.querySelector('input[name="option_id"]:checked');
+  if (checkedOpt) formData.append('option_id', checkedOpt.value);
+  if (txtArea) formData.append('answer_text', txtArea.value);
+  if (pAudioChunks.length > 0) {
+    formData.append('audio', new Blob(pAudioChunks, { type: 'audio/webm' }), 'practice_answer.webm');
+  }
+
+  try {
+    const res = await fetch('{% url "practice:submit_answer" question.id %}', {
+      method: 'POST',
+      headers: {
+        'X-CSRFToken': window.PQ.csrfToken()
+      },
+      body: formData
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.error || 'Submission failed.');
+      return;
+    }
+
+    const ev = data.evaluation;
+    const panel = document.getElementById('feedback-panel');
+    panel.classList.remove('hidden', 'border-emerald-300', 'border-amber-300');
+    panel.classList.add(ev.is_correct ? 'border-emerald-300' : 'border-amber-300');
+
+    const badge = document.getElementById('fb-badge');
+    badge.textContent = ev.is_correct ? '✓ Well Answered' : 'Needs Review';
+    badge.className = `px-3 py-1 rounded-full text-xs font-extrabold uppercase ${ev.is_correct ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`;
+
+    document.getElementById('fb-summary').textContent = ev.feedback_summary;
+    document.getElementById('fb-marks').textContent = `${ev.marks_obtained} / ${ev.max_marks} (${ev.percentage}%)`;
+    document.getElementById('fb-suggestions').textContent = ev.suggestions;
+
+    const kwBox = document.getElementById('fb-matched-kw');
+    kwBox.innerHTML = ev.matched_keywords.length
+      ? ev.matched_keywords.map(k => `<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold">${k}</span>`).join('')
+      : '<span class="text-emerald-700/70">None matched</span>';
+
+    const mcBox = document.getElementById('fb-missing-concepts');
+    mcBox.innerHTML = ev.missing_concepts.length
+      ? ev.missing_concepts.map(c => `<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-bold">${c}</span>`).join('')
+      : '<span class="text-amber-700/70">All key concepts covered!</span>';
+
+    const modelBox = document.getElementById('fb-model-box');
+    if (ev.model_answer) {
+      modelBox.classList.remove('hidden');
+      document.getElementById('fb-model').textContent = ev.model_answer;
+    } else {
+      modelBox.classList.add('hidden');
+    }
+
+    if (ev.is_correct) window.PQ.fireConfetti('normal');
+    window.PQ.handleRewards(data);
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } finally {
+    btn.disabled = false;
+    spinner.classList.add('hidden');
+  }
+});
+</script>
+{% endblock %}
