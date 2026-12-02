@@ -22,9 +22,10 @@
       <div class="mt-5 space-y-2.5">
         <h3 class="text-xs font-extrabold uppercase text-slate-500">Sample Test Cases</h3>
         {% for tc in public_cases %}
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono">
-          {% if tc.input_data %}<p><span class="text-slate-400">Input:</span> {{ tc.input_data }}</p>{% endif %}
-          <p><span class="text-slate-400">Expected:</span> {{ tc.expected_output }}</p>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono space-y-1">
+          {% if tc.input_data %}<p class="whitespace-pre-line"><span class="text-slate-400">Input:</span> {{ tc.input_data }}</p>{% endif %}
+          <p class="whitespace-pre-line"><span class="text-slate-400">Expected:</span>
+{{ tc.expected_output }}</p>
         </div>
         {% endfor %}
       </div>
@@ -106,50 +107,68 @@ async function runCode() {
   if (!editor) return;
   const out = document.getElementById('console-output');
   out.textContent = 'Running...';
-  const res = await fetch('{% url "coding:run_code" question.id %}', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.PQ.csrfToken() },
-    body: JSON.stringify({
-      source_code: editor.getValue(),
-      custom_input: document.getElementById('custom-input').value
-    })
-  });
-  const data = await res.json();
-  document.getElementById('exec-meta').textContent = `${data.execution_time_ms || 0} ms`;
-  out.textContent = data.stderr ? `STDERR:\n${data.stderr}` : (data.stdout || '(no output)');
+  try {
+    const res = await fetch('{% url "coding:run_code" question.id %}', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.PQ.csrfToken() },
+      body: JSON.stringify({
+        source_code: editor.getValue(),
+        custom_input: document.getElementById('custom-input').value
+      })
+    });
+    if (!res.ok) {
+      const txt = await res.text();
+      out.textContent = `Server Error (${res.status}): Please refresh the page and try again.\n${txt.slice(0, 200)}`;
+      return;
+    }
+    const data = await res.json();
+    document.getElementById('exec-meta').textContent = `${data.execution_time_ms || 0} ms`;
+    out.textContent = data.stderr ? `STDERR:\n${data.stderr}` : (data.stdout || '(no output)');
+  } catch (err) {
+    out.textContent = `Error: ${err.message}`;
+  }
 }
 
 async function submitCode() {
   if (!editor) return;
   const out = document.getElementById('console-output');
   out.textContent = 'Evaluating all test cases...';
-  const res = await fetch('{% url "coding:submit_code" question.id %}', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.PQ.csrfToken() },
-    body: JSON.stringify({ source_code: editor.getValue() })
-  });
-  const data = await res.json();
-  document.getElementById('exec-meta').textContent = `${data.execution_time_ms || 0} ms`;
-  out.textContent = data.stderr ? `STDERR:\n${data.stderr}` : (data.stdout || 'Evaluation complete.');
+  try {
+    const res = await fetch('{% url "coding:submit_code" question.id %}', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.PQ.csrfToken() },
+      body: JSON.stringify({ source_code: editor.getValue() })
+    });
+    if (!res.ok) {
+      const txt = await res.text();
+      out.textContent = `Server Error (${res.status}): Please refresh the page and try again.\n${txt.slice(0, 200)}`;
+      return;
+    }
+    const data = await res.json();
+    document.getElementById('exec-meta').textContent = `${data.execution_time_ms || 0} ms`;
+    out.textContent = data.stderr ? `STDERR:\n${data.stderr}` : (data.stdout || 'Evaluation complete.');
 
-  const box = document.getElementById('test-results-box');
-  box.classList.remove('hidden');
-  document.getElementById('tr-summary').textContent = `${data.submission_status.toUpperCase()} — ${data.passed_cases} / ${data.total_cases} Test Cases Passed`;
-  document.getElementById('tr-marks').textContent = `${data.marks_obtained} / ${data.max_marks} Marks`;
+    const box = document.getElementById('test-results-box');
+    box.classList.remove('hidden');
+    document.getElementById('tr-summary').textContent = `${data.submission_status.toUpperCase()} — ${data.passed_cases} / ${data.total_cases} Test Cases Passed`;
+    document.getElementById('tr-marks').textContent = `${data.marks_obtained} / ${data.max_marks} Marks`;
 
-  const list = document.getElementById('tr-list');
-  list.innerHTML = (data.case_results || []).map(c => `
-    <div class="p-3 rounded-xl border ${c.passed ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}">
-      <div class="font-bold flex justify-between">
-        <span>Case #${c.case_number} ${c.is_hidden ? '(Hidden)' : ''}</span>
-        <span>${c.passed ? '✓ Pass' : '✗ Fail'}</span>
+    const list = document.getElementById('tr-list');
+    list.innerHTML = (data.case_results || []).map(c => `
+      <div class="p-3 rounded-xl border ${c.passed ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}">
+        <div class="font-bold flex justify-between">
+          <span>Case #${c.case_number} ${c.is_hidden ? '(Hidden)' : ''}</span>
+          <span>${c.passed ? '✓ Pass' : '✗ Fail'}</span>
+        </div>
+        ${!c.is_hidden && !c.passed ? `<p class="mt-1 font-mono text-[11px]">Expected: ${c.expected_output} | Got: ${c.actual_output || c.error}</p>` : ''}
       </div>
-      ${!c.is_hidden && !c.passed ? `<p class="mt-1 font-mono text-[11px]">Expected: ${c.expected_output} | Got: ${c.actual_output || c.error}</p>` : ''}
-    </div>
-  `).join('');
+    `).join('');
 
-  if (data.submission_status === 'accepted') window.PQ.fireConfetti('normal');
-  window.PQ.handleRewards(data);
+    if (data.submission_status === 'accepted') window.PQ.fireConfetti('normal');
+    window.PQ.handleRewards(data);
+  } catch (err) {
+    out.textContent = `Error: ${err.message}`;
+  }
 }
 </script>
 {% endblock %}

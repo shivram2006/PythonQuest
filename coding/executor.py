@@ -97,8 +97,10 @@ def _execute_local_sandbox(source_code: str, stdin_data: str, time_limit: float)
         safe_env = {
             'PATH': os.environ.get('PATH', ''),
             'SYSTEMROOT': os.environ.get('SYSTEMROOT', ''),
+            'HOME': tmpdir,
             'TEMP': tmpdir,
             'TMP': tmpdir,
+            'MPLCONFIGDIR': tmpdir,
             'MPLBACKEND': 'Agg',
             'PYTHONIOENCODING': 'utf-8',
         }

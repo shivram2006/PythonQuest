@@ -158,6 +158,13 @@ REST_FRAMEWORK = {
 # Security settings
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 14  # 14 days for "Remember me"
 CSRF_COOKIE_HTTPONLY = False
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+CSRF_TRUSTED_ORIGINS = [
+    o.strip() for o in os.environ.get(
+        'DJANGO_CSRF_TRUSTED_ORIGINS',
+        'https://*.onrender.com,http://localhost:8000,http://127.0.0.1:8000'
+    ).split(',') if o.strip()
+]
 X_FRAME_OPTIONS = 'SAMEORIGIN'
 DATA_UPLOAD_MAX_MEMORY_SIZE = 15 * 1024 * 1024  # 15 MB max upload
 
