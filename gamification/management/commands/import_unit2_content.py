@@ -518,6 +518,9 @@ with open("students.csv", "r") as f:
                     is_hidden=is_hid,
                 )
 
+        from django.core.management import call_command
+        call_command('expand_coding_test_cases')
+
         self.stdout.write(self.style.SUCCESS(
             f'Imported Unit 2: {Notes.objects.filter(topic__unit=unit2).count()} notes, '
             f'{Question.objects.filter(unit=unit2).count()} questions, '

@@ -664,6 +664,9 @@ result = add(10, 20)
                     is_hidden=is_hid,
                 )
 
+        from django.core.management import call_command
+        call_command('expand_coding_test_cases')
+
         self.stdout.write(self.style.SUCCESS(
             f'Imported Unit 1: {Notes.objects.filter(topic__unit=unit1).count()} notes, '
             f'{Question.objects.filter(unit=unit1).count()} questions, '
