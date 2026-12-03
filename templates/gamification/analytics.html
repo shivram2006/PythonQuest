@@ -1,48 +1,196 @@
 {% extends 'base.html' %}
 {% block title %}My Analytics — PythonQuest{% endblock %}
-{% block page_title %}Individual Performance Analytics{% endblock %}
+{% block page_title %}Gamified Performance Analytics{% endblock %}
 {% block extra_head %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+  .ring-progress {
+    transition: stroke-dashoffset 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .heat-tile {
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    cursor: pointer;
+  }
+  .heat-tile:hover, .heat-tile.active {
+    transform: scale(1.22);
+    box-shadow: 0 0 0 2px #4f46e5;
+    z-index: 10;
+  }
+  .badge-card {
+    transition: transform 0.22s ease, box-shadow 0.22s ease;
+  }
+  .badge-unlocked:hover {
+    transform: translateY(-4px) scale(1.02);
+    box-shadow: 0 12px 24px -8px rgba(245, 158, 11, 0.35);
+    cursor: pointer;
+  }
+</style>
 {% endblock %}
 {% block content %}
+<!-- Hero Gamified Mastery Banner -->
+<section class="pq-card p-6 sm:p-8 bg-gradient-to-r from-slate-900 via-indigo-900 to-indigo-700 text-white border-0 mb-6 pq-animate-in">
+  <div class="flex flex-wrap items-center justify-between gap-6">
+    <div class="flex items-center gap-5">
+      <!-- Animated Circular Level Progress Ring -->
+      <div class="relative w-24 h-24 shrink-0">
+        <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="42" stroke="rgba(255,255,255,0.16)" stroke-width="8" fill="none"/>
+          <circle id="level-ring" cx="50" cy="50" r="42" stroke="#34d399" stroke-width="8" fill="none"
+            stroke-linecap="round" stroke-dasharray="263.89" stroke-dashoffset="263.89" class="ring-progress"/>
+        </svg>
+        <div class="absolute inset-0 flex flex-col items-center justify-center">
+          <span class="text-2xl leading-none">{{ level_info.badge_icon }}</span>
+          <span class="text-[11px] font-extrabold text-emerald-300 mt-0.5">Lv.{{ level_info.level_number }}</span>
+        </div>
+      </div>
+
+      <div>
+        <span class="px-3 py-1 rounded-full bg-white/15 text-[11px] font-extrabold uppercase tracking-wider">
+          {{ level_info.level_name }} • {{ level_info.progress_pct }}% to Next Level
+        </span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold mt-1.5">{{ request.user.full_name }}'s Skill Arena</h2>
+        <p class="text-xs sm:text-sm text-indigo-100 mt-1">
+          <strong data-count-up="{{ profile.total_xp }}">{{ profile.total_xp }}</strong> Total XP •
+          <strong>{{ level_info.xp_to_next }}</strong> XP to next rank •
+          <span class="pq-flame">🔥</span> <strong>{{ streak.current_streak }}d</strong> Streak (Best: {{ streak.longest_streak }}d)
+        </p>
+      </div>
+    </div>
+
+    <!-- 4 Live Stat Pills -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full lg:w-auto">
+      <div class="bg-white/10 backdrop-blur rounded-2xl px-4 py-3 text-center">
+        <p class="text-[10px] font-bold uppercase text-indigo-200">Coding Solved</p>
+        <p class="text-xl font-extrabold mt-0.5" data-count-up="{{ coding_solved }}">{{ coding_solved }}</p>
+      </div>
+      <div class="bg-white/10 backdrop-blur rounded-2xl px-4 py-3 text-center">
+        <p class="text-[10px] font-bold uppercase text-indigo-200">AI Viva Avg</p>
+        <p class="text-xl font-extrabold text-emerald-300 mt-0.5">{{ viva_avg }}%</p>
+      </div>
+      <div class="bg-white/10 backdrop-blur rounded-2xl px-4 py-3 text-center">
+        <p class="text-[10px] font-bold uppercase text-indigo-200">Mock Avg</p>
+        <p class="text-xl font-extrabold text-amber-300 mt-0.5">{{ mock_avg }}%</p>
+      </div>
+      <div class="bg-white/10 backdrop-blur rounded-2xl px-4 py-3 text-center">
+        <p class="text-[10px] font-bold uppercase text-indigo-200">Badges</p>
+        <p class="text-xl font-extrabold mt-0.5">{{ unlocked_count }}/{{ total_badges }}</p>
+      </div>
+    </div>
+  </div>
+</section>
+
 <div class="grid lg:grid-cols-12 gap-6">
-  <!-- Unit Performance Chart -->
-  <div class="lg:col-span-7 pq-card p-6 pq-animate-in">
-    <h2 class="text-base font-extrabold text-slate-900 mb-4">Unit-Wise Accuracy &amp; Completion (%)</h2>
-    <canvas id="unitChart" height="160"></canvas>
+  <!-- Interactive Unit Skill Chart (Bar <-> Radar Toggle) -->
+  <div class="lg:col-span-7 pq-card p-6 pq-animate-in pq-stagger-1">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div>
+        <h2 class="text-base font-extrabold text-slate-900">5-Unit Mastery &amp; Accuracy</h2>
+        <p class="text-xs text-slate-500">Switch between Bar comparison and Radar skill web.</p>
+      </div>
+      <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
+        <button id="btn-bar-mode" onclick="switchUnitChart('bar')" class="px-3 py-1.5 rounded-lg bg-white text-indigo-700 shadow-sm transition">📊 Bar</button>
+        <button id="btn-radar-mode" onclick="switchUnitChart('radar')" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">🕸️ Radar</button>
+      </div>
+    </div>
+    <div class="relative h-64">
+      <canvas id="unitChart"></canvas>
+    </div>
   </div>
 
-  <!-- 30-Day Streak Heatmap -->
-  <div class="lg:col-span-5 pq-card p-6 pq-animate-in pq-stagger-1">
-    <div class="flex items-center justify-between mb-3">
-      <h2 class="text-base font-extrabold text-slate-900">30-Day Learning Heatmap</h2>
-      <span class="text-xs font-extrabold text-amber-600">🔥 {{ streak.current_streak }}d Streak</span>
+  <!-- Interactive XP Breakdown + 30-Day Heatmap -->
+  <div class="lg:col-span-5 space-y-6">
+    <!-- XP Source Breakdown -->
+    <div class="pq-card p-6 pq-animate-in pq-stagger-2">
+      <h2 class="text-base font-extrabold text-slate-900 mb-3">⚡ XP Source Breakdown</h2>
+      <div class="grid grid-cols-2 gap-4 items-center">
+        <div class="h-36">
+          <canvas id="xpPieChart"></canvas>
+        </div>
+        <div class="space-y-1.5 text-xs">
+          <div class="flex justify-between"><span class="font-semibold text-slate-600">🧠 Theory</span><strong class="text-indigo-600">{{ xp_breakdown.theory }} XP</strong></div>
+          <div class="flex justify-between"><span class="font-semibold text-slate-600">📚 Notes</span><strong class="text-emerald-600">{{ xp_breakdown.notes }} XP</strong></div>
+          <div class="flex justify-between"><span class="font-semibold text-slate-600">💻 Coding</span><strong class="text-amber-600">{{ xp_breakdown.coding }} XP</strong></div>
+          <div class="flex justify-between"><span class="font-semibold text-slate-600">🎙️ AI Viva</span><strong class="text-rose-600">{{ xp_breakdown.viva }} XP</strong></div>
+          <div class="flex justify-between"><span class="font-semibold text-slate-600">🔥 Bonus/Mock</span><strong class="text-slate-800">{{ xp_breakdown.streaks_badges }} XP</strong></div>
+        </div>
+      </div>
     </div>
-    <div class="grid grid-cols-10 gap-2 mt-4">
-      {% for day in heatmap_days %}
-      <div class="aspect-square rounded-md heatmap-{{ day.level }}" title="{{ day.date }}: {{ day.count }} activities, {{ day.xp }} XP"></div>
+
+    <!-- Interactive 30-Day Streak Heatmap -->
+    <div class="pq-card p-6 pq-animate-in pq-stagger-3">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-base font-extrabold text-slate-900">30-Day Activity Heatmap</h2>
+        <span class="text-xs font-extrabold text-amber-600">🔥 {{ streak.current_streak }}d</span>
+      </div>
+      <div id="heatmap-inspector" class="px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-100 text-xs font-bold text-indigo-800 mb-3">
+        Hover or tap any day square to inspect activity &amp; XP
+      </div>
+      <div class="grid grid-cols-10 gap-2">
+        {% for day in heatmap_days %}
+        <div class="heat-tile aspect-square rounded-md heatmap-{{ day.level }}"
+             data-date="{{ day.date }}" data-count="{{ day.count }}" data-xp="{{ day.xp }}"
+             onmouseenter="inspectDay(this)" onclick="inspectDay(this)"></div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Unit-by-Unit Mastery Cards -->
+  <div class="lg:col-span-12 pq-card p-6 pq-animate-in pq-stagger-3">
+    <h2 class="text-base font-extrabold text-slate-900 mb-4">Unit Mastery Breakdown &amp; Quick Boost</h2>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      {% for ud in unit_details %}
+      <div class="p-4 rounded-2xl border border-slate-200 hover:border-indigo-300 transition bg-slate-50/50 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between text-xs font-extrabold text-indigo-600">
+            <span>UNIT {{ ud.number }}</span>
+            <span>{{ ud.accuracy }}% Acc</span>
+          </div>
+          <h3 class="text-xs font-extrabold text-slate-900 mt-1 line-clamp-2">{{ ud.title }}</h3>
+          <div class="mt-3 space-y-2">
+            <div>
+              <div class="flex justify-between text-[10px] font-bold text-slate-500 mb-1">
+                <span>Notes</span><span>{{ ud.topics_done }}/{{ ud.topics_total }}</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                <div class="h-full bg-indigo-600 rounded-full pq-progress-fill" style="width: {{ ud.completion }}%"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-[10px] font-bold text-slate-500 mb-1">
+                <span>Theory</span><span>{{ ud.correct }}/{{ ud.attempted }}</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                <div class="h-full bg-emerald-500 rounded-full pq-progress-fill" style="width: {{ ud.accuracy }}%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <a href="{% url 'practice:hub' %}?unit={{ ud.number }}" class="mt-4 block text-center py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 text-[11px] font-bold text-slate-700 transition">
+          Boost Unit {{ ud.number }} →
+        </a>
+      </div>
       {% endfor %}
     </div>
-    <p class="text-[11px] text-slate-500 mt-4">Complete theory questions, topics, coding challenges, or AI Viva daily to keep your streak alive.</p>
   </div>
 
   <!-- AI Viva Performance & Score Trend -->
-  <div class="lg:col-span-12 pq-card p-6 pq-animate-in">
+  <div class="lg:col-span-12 pq-card p-6 pq-animate-in pq-stagger-4">
     <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
       <div>
         <h2 class="text-base font-extrabold text-slate-900">🎙️ AI Viva Interview Scores &amp; Trend</h2>
         <p class="text-xs text-slate-500">Completed: <strong>{{ viva_count }}</strong> • Average: <strong class="text-indigo-600">{{ viva_avg }}%</strong> • Best: <strong class="text-emerald-600">{{ viva_best }}%</strong></p>
       </div>
-      <a href="{% url 'viva:setup' %}" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Take New AI Viva →</a>
+      <a href="{% url 'viva:setup' %}" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">Take New AI Viva →</a>
     </div>
     {% if viva_sessions %}
     <div class="grid lg:grid-cols-12 gap-6 items-start">
-      <div class="lg:col-span-7">
-        <canvas id="vivaChart" height="120"></canvas>
+      <div class="lg:col-span-7 h-56">
+        <canvas id="vivaChart"></canvas>
       </div>
-      <div class="lg:col-span-5 space-y-2 max-h-60 overflow-y-auto">
+      <div class="lg:col-span-5 space-y-2 max-h-56 overflow-y-auto">
         {% for vs in viva_sessions %}
-        <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between text-xs">
+        <div class="p-3 rounded-xl border border-slate-200 hover:border-emerald-300 transition flex items-center justify-between text-xs">
           <div>
             <p class="font-bold text-slate-900">{% if vs.unit %}Unit {{ vs.unit.number }}: {{ vs.unit.title }}{% else %}Full 5-Unit Syllabus{% endif %}</p>
             <p class="text-[11px] text-slate-400">{{ vs.started_at|date:"M d, Y • H:i" }} • {{ vs.marks_obtained }}/{{ vs.total_marks }} Marks</p>
@@ -57,17 +205,29 @@
     {% endif %}
   </div>
 
-  <!-- All Badges Showcase -->
-  <div class="lg:col-span-7 pq-card p-6">
-    <h2 class="text-base font-extrabold text-slate-900 mb-4">Achievements &amp; Badges</h2>
+  <!-- Interactive Badges Vault -->
+  <div class="lg:col-span-7 pq-card p-6 pq-animate-in pq-stagger-5">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div>
+        <h2 class="text-base font-extrabold text-slate-900">🏆 Achievement Trophy Vault</h2>
+        <p class="text-[11px] text-slate-500">Click any unlocked badge to celebrate!</p>
+      </div>
+      <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
+        <button onclick="filterBadges('all', this)" class="badge-tab px-3 py-1 rounded-lg bg-white text-indigo-700 shadow-sm">All</button>
+        <button onclick="filterBadges('unlocked', this)" class="badge-tab px-3 py-1 rounded-lg text-slate-600">Unlocked ({{ unlocked_count }})</button>
+        <button onclick="filterBadges('locked', this)" class="badge-tab px-3 py-1 rounded-lg text-slate-600">Locked</button>
+      </div>
+    </div>
     <div class="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
       {% for b in all_badges %}
-      <div class="p-4 rounded-2xl border {% if b.id in unlocked_ids %}bg-amber-50 border-amber-200{% else %}bg-slate-50 border-slate-200 opacity-60{% endif %}">
+      <div data-badge-state="{% if b.id in unlocked_ids %}unlocked{% else %}locked{% endif %}"
+           {% if b.id in unlocked_ids %}onclick="celebrateBadge('{{ b.name|escapejs }}', '{{ b.description|escapejs }}', '{{ b.icon|escapejs }}')"{% endif %}
+           class="badge-card p-4 rounded-2xl border {% if b.id in unlocked_ids %}badge-unlocked bg-gradient-to-br from-amber-50 to-white border-amber-300{% else %}bg-slate-50 border-slate-200 opacity-60{% endif %}">
         <div class="text-3xl">{{ b.icon }}</div>
         <h3 class="text-xs font-extrabold text-slate-900 mt-2">{{ b.name }}</h3>
         <p class="text-[11px] text-slate-500 mt-0.5">{{ b.description }}</p>
         <span class="inline-block mt-2 text-[10px] font-extrabold {% if b.id in unlocked_ids %}text-emerald-700{% else %}text-slate-400{% endif %}">
-          {% if b.id in unlocked_ids %}✓ Unlocked (+{{ b.xp_reward }} XP){% else %}Locked (+{{ b.xp_reward }} XP){% endif %}
+          {% if b.id in unlocked_ids %}✓ Unlocked (+{{ b.xp_reward }} XP){% else %}🔒 Locked (+{{ b.xp_reward }} XP){% endif %}
         </span>
       </div>
       {% endfor %}
@@ -75,16 +235,16 @@
   </div>
 
   <!-- Recent XP Ledger -->
-  <div class="lg:col-span-5 pq-card p-6">
-    <h2 class="text-base font-extrabold text-slate-900 mb-4">Verified XP History</h2>
-    <div class="space-y-2.5 max-h-96 overflow-y-auto">
+  <div class="lg:col-span-5 pq-card p-6 pq-animate-in pq-stagger-5">
+    <h2 class="text-base font-extrabold text-slate-900 mb-4">⚡ Verified XP Ledger</h2>
+    <div class="space-y-2.5 max-h-[420px] overflow-y-auto">
       {% for tx in xp_history %}
-      <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
+      <div class="p-3 rounded-xl bg-slate-50 hover:bg-indigo-50/50 border border-slate-100 transition flex items-center justify-between text-xs">
         <div>
           <p class="font-bold text-slate-800">{{ tx.description }}</p>
           <p class="text-[10px] text-slate-400">{{ tx.created_at|date:"M d, Y • H:i" }}</p>
         </div>
-        <span class="font-extrabold text-indigo-600">+{{ tx.amount }} XP</span>
+        <span class="px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700 font-extrabold shrink-0">+{{ tx.amount }} XP</span>
       </div>
       {% empty %}
       <p class="text-xs text-slate-500">No XP transactions yet.</p>
@@ -95,32 +255,103 @@
 {% endblock %}
 {% block extra_scripts %}
 <script>
-const ctx = document.getElementById('unitChart');
-new Chart(ctx, {
-  type: 'bar',
-  data: {
-    labels: {{ unit_labels_json|safe }},
-    datasets: [
-      {
-        label: 'Topic Completion (%)',
-        data: {{ unit_completion_json|safe }},
-        backgroundColor: '#4f46e5',
-        borderRadius: 6
-      },
-      {
-        label: 'Practice Accuracy (%)',
-        data: {{ unit_accuracies_json|safe }},
-        backgroundColor: '#10b981',
-        borderRadius: 6
-      }
-    ]
-  },
-  options: {
-    responsive: true,
-    scales: { y: { beginAtZero: true, max: 100 } }
+// 1. Animate Circular Level Ring
+document.addEventListener('DOMContentLoaded', () => {
+  const ring = document.getElementById('level-ring');
+  if (ring) {
+    const pct = {{ level_info.progress_pct|default:0 }};
+    const circumference = 263.89;
+    const offset = circumference - (pct / 100) * circumference;
+    setTimeout(() => { ring.style.strokeDashoffset = offset; }, 120);
   }
 });
 
+// 2. Unit Chart (Bar <-> Radar Toggle)
+const unitLabels = {{ unit_labels_json|safe }};
+const unitComp = {{ unit_completion_json|safe }};
+const unitAcc = {{ unit_accuracies_json|safe }};
+let unitChartInstance = null;
+
+function renderUnitChart(type) {
+  const ctx = document.getElementById('unitChart');
+  if (unitChartInstance) unitChartInstance.destroy();
+  const isRadar = type === 'radar';
+  unitChartInstance = new Chart(ctx, {
+    type: type,
+    data: {
+      labels: unitLabels,
+      datasets: [
+        {
+          label: 'Topic Completion (%)',
+          data: unitComp,
+          backgroundColor: isRadar ? 'rgba(79, 70, 229, 0.22)' : '#4f46e5',
+          borderColor: '#4f46e5',
+          borderWidth: 2,
+          borderRadius: isRadar ? 0 : 6
+        },
+        {
+          label: 'Practice Accuracy (%)',
+          data: unitAcc,
+          backgroundColor: isRadar ? 'rgba(16, 185, 129, 0.22)' : '#10b981',
+          borderColor: '#10b981',
+          borderWidth: 2,
+          borderRadius: isRadar ? 0 : 6
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 750, easing: 'easeOutQuart' },
+      scales: isRadar
+        ? { r: { beginAtZero: true, max: 100, ticks: { stepSize: 25 } } }
+        : { y: { beginAtZero: true, max: 100 } }
+    }
+  });
+}
+
+function switchUnitChart(mode) {
+  const barBtn = document.getElementById('btn-bar-mode');
+  const radarBtn = document.getElementById('btn-radar-mode');
+  if (mode === 'radar') {
+    radarBtn.className = 'px-3 py-1.5 rounded-lg bg-white text-indigo-700 shadow-sm transition';
+    barBtn.className = 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
+  } else {
+    barBtn.className = 'px-3 py-1.5 rounded-lg bg-white text-indigo-700 shadow-sm transition';
+    radarBtn.className = 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
+  }
+  renderUnitChart(mode);
+}
+
+renderUnitChart('bar');
+
+// 3. XP Source Doughnut Chart
+const xpCtx = document.getElementById('xpPieChart');
+if (xpCtx) {
+  const xpVals = {{ xp_breakdown_json|safe }};
+  const hasXp = xpVals.some(v => v > 0);
+  new Chart(xpCtx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Theory', 'Notes', 'Coding', 'AI Viva', 'Bonuses'],
+      datasets: [{
+        data: hasXp ? xpVals : [1, 0, 0, 0, 0],
+        backgroundColor: hasXp
+          ? ['#4f46e5', '#10b981', '#f59e0b', '#f43f5e', '#64748b']
+          : ['#e2e8f0', '#e2e8f0', '#e2e8f0', '#e2e8f0', '#e2e8f0'],
+        borderWidth: 0
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '65%',
+      plugins: { legend: { display: false } }
+    }
+  });
+}
+
+// 4. AI Viva Score Trend Chart
 const vivaCtx = document.getElementById('vivaChart');
 if (vivaCtx) {
   new Chart(vivaCtx, {
@@ -131,17 +362,49 @@ if (vivaCtx) {
         label: 'AI Viva Score (%)',
         data: {{ viva_scores_json|safe }},
         borderColor: '#10b981',
-        backgroundColor: 'rgba(16, 185, 129, 0.12)',
+        backgroundColor: 'rgba(16, 185, 129, 0.14)',
         fill: true,
-        tension: 0.3,
-        pointRadius: 5
+        tension: 0.35,
+        pointRadius: 5,
+        pointHoverRadius: 8
       }]
     },
     options: {
       responsive: true,
+      maintainAspectRatio: false,
       scales: { y: { beginAtZero: true, max: 100 } }
     }
   });
+}
+
+// 5. Interactive Heatmap Inspector
+function inspectDay(el) {
+  document.querySelectorAll('.heat-tile').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  const d = el.dataset.date;
+  const c = el.dataset.count;
+  const x = el.dataset.xp;
+  document.getElementById('heatmap-inspector').innerHTML =
+    `📅 <strong>${d}</strong>: ${c} learning activit${c === '1' ? 'y' : 'ies'} • <span class="text-emerald-700">+${x} XP</span>`;
+}
+
+// 6. Interactive Badge Filter & Celebration
+function filterBadges(state, btn) {
+  document.querySelectorAll('.badge-tab').forEach(b => {
+    b.className = 'badge-tab px-3 py-1 rounded-lg text-slate-600';
+  });
+  btn.className = 'badge-tab px-3 py-1 rounded-lg bg-white text-indigo-700 shadow-sm';
+  document.querySelectorAll('[data-badge-state]').forEach(card => {
+    const show = state === 'all' || card.dataset.badgeState === state;
+    card.style.display = show ? '' : 'none';
+  });
+}
+
+function celebrateBadge(name, desc, icon) {
+  if (window.PQ) {
+    window.PQ.fireConfetti('normal');
+    window.PQ.showToast(`Badge: ${name}`, desc, icon || '🏆', 'badge');
+  }
 }
 </script>
 {% endblock %}

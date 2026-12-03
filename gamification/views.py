@@ -249,17 +249,62 @@ def analytics_view(request):
     unit_labels = []
     unit_accuracies = []
     unit_completion = []
+    unit_details = []
 
     for u in units:
         unit_labels.append(f'Unit {u.number}')
         u_ans = StudentAnswer.objects.filter(user=request.user, question__unit=u)
         tot = u_ans.count()
         cor = u_ans.filter(is_correct=True).count()
-        unit_accuracies.append(round((cor / tot) * 100, 1) if tot else 0)
+        acc = round((cor / tot) * 100, 1) if tot else 0
 
         t_tot = u.topics.count()
         t_done = TopicProgress.objects.filter(user=request.user, topic__unit=u, is_completed=True).count()
-        unit_completion.append(round((t_done / t_tot) * 100, 1) if t_tot else 0)
+        comp = round((t_done / t_tot) * 100, 1) if t_tot else 0
+
+        unit_accuracies.append(acc)
+        unit_completion.append(comp)
+        unit_details.append({
+            'number': u.number,
+            'title': u.title,
+            'accuracy': acc,
+            'completion': comp,
+            'attempted': tot,
+            'correct': cor,
+            'topics_done': t_done,
+            'topics_total': t_tot,
+        })
+
+    # Coding & Mock Exam summary
+    coding_solved = (
+        CodeSubmission.objects.filter(user=request.user, status='accepted')
+        .values('coding_question_id')
+        .distinct()
+        .count()
+    )
+    mock_completed = MockExamAttempt.objects.filter(user=request.user, status='completed')
+    mock_count = mock_completed.count()
+    mock_avg = round(mock_completed.aggregate(avg=Avg('percentage'))['avg'] or 0.0, 1)
+
+    # XP breakdown by source category
+    xp_by_source = dict(
+        XPTransaction.objects.filter(user=request.user)
+        .values('source_type')
+        .annotate(total=Sum('amount'))
+        .values_list('source_type', 'total')
+    )
+    xp_breakdown = {
+        'theory': xp_by_source.get('question_solve', 0),
+        'notes': xp_by_source.get('topic_complete', 0) + xp_by_source.get('unit_complete', 0),
+        'coding': xp_by_source.get('coding_solve', 0),
+        'viva': xp_by_source.get('viva_session', 0),
+        'streaks_badges': (
+            xp_by_source.get('daily_streak', 0)
+            + xp_by_source.get('daily_mission', 0)
+            + xp_by_source.get('achievement', 0)
+            + xp_by_source.get('mock_exam', 0)
+        ),
+    }
 
     # 30-day calendar heatmap
     today = timezone.localdate()
@@ -308,10 +353,24 @@ def analytics_view(request):
         'unit_labels_json': json.dumps(unit_labels),
         'unit_accuracies_json': json.dumps(unit_accuracies),
         'unit_completion_json': json.dumps(unit_completion),
+        'unit_details': unit_details,
         'heatmap_days': heatmap_days,
         'all_badges': all_badges,
         'unlocked_ids': unlocked_ids,
+        'unlocked_count': len(unlocked_ids),
+        'total_badges': all_badges.count(),
         'xp_history': xp_history,
+        'xp_breakdown': xp_breakdown,
+        'xp_breakdown_json': json.dumps([
+            xp_breakdown['theory'],
+            xp_breakdown['notes'],
+            xp_breakdown['coding'],
+            xp_breakdown['viva'],
+            xp_breakdown['streaks_badges'],
+        ]),
+        'coding_solved': coding_solved,
+        'mock_count': mock_count,
+        'mock_avg': mock_avg,
         'viva_sessions': list(reversed(viva_sessions))[:10],
         'viva_labels_json': json.dumps(viva_labels),
         'viva_scores_json': json.dumps(viva_scores),
