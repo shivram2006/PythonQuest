@@ -92,8 +92,7 @@ Open **http://127.0.0.1:8000/** in your browser.
 | Role | Email | Password |
 |---|---|---|
 | Demo Student | `demo@pythonquest.edu` | `Demo@1234` |
-| Seeded Student | `student@pythonquest.edu` | `StudentQuest@2026` |
-| Instructor / Admin CMS (`/cms/`) | `admin@pythonquest.edu` | `AdminQuest@2026` |
+
 
 ---
 
